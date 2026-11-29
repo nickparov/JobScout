@@ -11,7 +11,7 @@ export function printClientMetadataDocument(metadataUrl: string): void {
 
   const document = {
     client_id: metadataUrl,
-    client_name: 'AutoApply Job Discovery',
+    client_name: 'JobScout',
     redirect_uris: [redirect, localhostRedirect],
     grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'],

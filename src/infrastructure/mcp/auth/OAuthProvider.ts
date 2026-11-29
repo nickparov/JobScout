@@ -53,7 +53,7 @@ export class SimplifyOAuthProvider implements OAuthClientProvider {
     if (options.staticClientId) this.staticClientId = options.staticClientId;
     if (options.staticClientSecret) this.staticClientSecret = options.staticClientSecret;
     this.clientMetadata = {
-      client_name: options.clientName ?? 'AutoApply Job Discovery',
+      client_name: options.clientName ?? 'JobScout',
       redirect_uris: [
         this.redirectUrl,
         `http://localhost:${this.callbackPort}${this.callbackPath}`,
@@ -224,7 +224,7 @@ export class SimplifyOAuthProvider implements OAuthClientProvider {
 
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(
-          '<html><body><h1>AutoApply authenticated</h1><p>You can close this window and return to the terminal.</p></body></html>'
+          '<html><body><h1>JobScout authenticated</h1><p>You can close this window and return to the terminal.</p></body></html>'
         );
         cleanup();
         settle?.resolve(params);

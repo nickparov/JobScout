@@ -87,7 +87,7 @@ export class McpClient implements IMcpClient {
       ? this.authProvider.startCallbackServer()
       : null;
 
-    this.client = new Client({ name: 'autoapply', version: '1.0.0' });
+    this.client = new Client({ name: 'jobscout', version: '1.0.0' });
     this.transport = new StreamableHTTPClientTransport(this.serverUrl, {
       authProvider: this.authProvider,
     });
@@ -124,7 +124,7 @@ export class McpClient implements IMcpClient {
     }
 
     // Fresh transport required after finishAuth
-    this.client = new Client({ name: 'autoapply', version: '1.0.0' });
+    this.client = new Client({ name: 'jobscout', version: '1.0.0' });
     this.transport = new StreamableHTTPClientTransport(this.serverUrl, {
       authProvider: this.authProvider,
     });

@@ -23,7 +23,7 @@ export interface FetchJsonOptions {
   body?: string | undefined;
 }
 
-const DEFAULT_UA = 'AutoApply/1.0 (+local job discovery; respectful crawler)';
+const DEFAULT_UA = 'JobScout/1.0 (+local job discovery; respectful crawler)';
 
 function isAbortError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
