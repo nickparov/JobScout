@@ -1,0 +1,16 @@
+node_modules/
+dist/
+data/*.db
+data/*.db-*
+data/chrome-apply-profile/
+data/apply-debug/
+data/oauth-tokens*
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+coverage/
+docs/simplify-mcp-capabilities.live.json
+docs/exports/*
+!docs/exports/.gitkeep

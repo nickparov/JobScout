@@ -1,0 +1,19 @@
+{
+  "total": 2,
+  "jobPostings": [
+    {
+      "title": "Senior Software Engineer",
+      "externalPath": "/job/Santa-Clara/Senior-Software-Engineer_JR100",
+      "locationsText": "Santa Clara, CA",
+      "postedOn": "Posted 3 Days Ago",
+      "bulletFields": ["JR100"]
+    },
+    {
+      "title": "Frontend Engineer",
+      "externalPath": "/job/Remote/Frontend-Engineer_JR101",
+      "locationsText": "Remote - United States",
+      "postedOn": "Posted Today",
+      "bulletFields": ["JR101"]
+    }
+  ]
+}

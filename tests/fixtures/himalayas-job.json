@@ -1,0 +1,13 @@
+{
+  "title": "Frontend Software Engineer",
+  "companyName": "Acme Remote",
+  "companySlug": "acme-remote",
+  "guid": "https://himalayas.app/companies/acme-remote/jobs/frontend-software-engineer",
+  "applicationLink": "https://himalayas.app/companies/acme-remote/jobs/frontend-software-engineer",
+  "employmentType": "Full Time",
+  "locationRestrictions": ["United States"],
+  "pubDate": 1795899939,
+  "minSalary": 120000,
+  "maxSalary": 160000,
+  "currency": "USD"
+}

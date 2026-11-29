@@ -1,0 +1,77 @@
+[
+  { "atsType": "greenhouse", "boardIdentifier": "stripe", "employerName": "Stripe", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "airbnb", "employerName": "Airbnb", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "discord", "employerName": "Discord", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "gitlab", "employerName": "GitLab", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "cloudflare", "employerName": "Cloudflare", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "datadog", "employerName": "Datadog", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "figma", "employerName": "Figma", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "reddit", "employerName": "Reddit", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "dropbox", "employerName": "Dropbox", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "hubspot", "employerName": "HubSpot", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "duolingo", "employerName": "Duolingo", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "robinhood", "employerName": "Robinhood", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "affirm", "employerName": "Affirm", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "coinbase", "employerName": "Coinbase", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "twilio", "employerName": "Twilio", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "hashicorp", "employerName": "HashiCorp", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "mongodb", "employerName": "MongoDB", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "elastic", "employerName": "Elastic", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "sentry", "employerName": "Sentry", "active": true },
+  { "atsType": "greenhouse", "boardIdentifier": "vercel", "employerName": "Vercel", "active": true },
+
+  { "atsType": "lever", "boardIdentifier": "spotify", "employerName": "Spotify", "active": true },
+  { "atsType": "lever", "boardIdentifier": "activecampaign", "employerName": "ActiveCampaign", "active": true },
+  { "atsType": "lever", "boardIdentifier": "fingerfood", "employerName": "Finger Food Studios", "active": true },
+  { "atsType": "lever", "boardIdentifier": "wealthsimple", "employerName": "Wealthsimple", "active": true },
+  { "atsType": "lever", "boardIdentifier": "mattermost", "employerName": "Mattermost", "active": true },
+  { "atsType": "lever", "boardIdentifier": "ramp", "employerName": "Ramp", "active": true },
+  { "atsType": "lever", "boardIdentifier": "postman", "employerName": "Postman", "active": true },
+  { "atsType": "lever", "boardIdentifier": "fivetran", "employerName": "Fivetran", "active": true },
+
+  { "atsType": "ashby", "boardIdentifier": "notion", "employerName": "Notion", "active": true },
+  { "atsType": "ashby", "boardIdentifier": "linear", "employerName": "Linear", "active": true },
+  { "atsType": "ashby", "boardIdentifier": "ramp", "employerName": "Ramp", "active": true },
+  { "atsType": "ashby", "boardIdentifier": "openai", "employerName": "OpenAI", "active": true },
+  { "atsType": "ashby", "boardIdentifier": "anthropic", "employerName": "Anthropic", "active": true },
+  { "atsType": "ashby", "boardIdentifier": "cursor", "employerName": "Anysphere", "active": true },
+  { "atsType": "ashby", "boardIdentifier": "vercel", "employerName": "Vercel", "active": true },
+  { "atsType": "ashby", "boardIdentifier": "mercury", "employerName": "Mercury", "active": true },
+  { "atsType": "ashby", "boardIdentifier": "rippling", "employerName": "Rippling", "active": true },
+  { "atsType": "ashby", "boardIdentifier": "deel", "employerName": "Deel", "active": true },
+  { "atsType": "ashby", "boardIdentifier": "brex", "employerName": "Brex", "active": true },
+  { "atsType": "ashby", "boardIdentifier": "gusto", "employerName": "Gusto", "active": true },
+
+  { "atsType": "smartrecruiters", "boardIdentifier": "Equinox", "employerName": "Equinox", "active": true },
+
+  { "atsType": "recruitee", "boardIdentifier": "digitalocean", "employerName": "DigitalOcean", "active": true },
+
+  {
+    "atsType": "workday",
+    "boardIdentifier": "nvidia",
+    "employerName": "NVIDIA",
+    "host": "nvidia.wd5.myworkdayjobs.com",
+    "careerSite": "NVIDIAExternalCareerSite",
+    "active": true
+  },
+  {
+    "atsType": "workday",
+    "boardIdentifier": "adobe",
+    "employerName": "Adobe",
+    "host": "adobe.wd5.myworkdayjobs.com",
+    "careerSite": "external_experienced",
+    "active": true
+  },
+  {
+    "atsType": "workday",
+    "boardIdentifier": "salesforce",
+    "employerName": "Salesforce",
+    "host": "salesforce.wd12.myworkdayjobs.com",
+    "careerSite": "External_Career_Site",
+    "active": true
+  },
+
+  { "atsType": "rippling", "boardIdentifier": "rippling", "employerName": "Rippling", "active": true },
+  { "atsType": "rippling", "boardIdentifier": "shippo", "employerName": "Shippo", "active": true },
+  { "atsType": "rippling", "boardIdentifier": "branch", "employerName": "Branch", "active": true }
+]

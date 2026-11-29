@@ -1,0 +1,37 @@
+import { DiscoveryError } from '../../domain/errors/DiscoveryError.js';
+import { DiscoveryErrorCode } from '../../domain/enums/DiscoveryErrorCode.js';
+import { HttpError } from '../http/fetchJson.js';
+import { logger } from '../logging/logger.js';
+
+export function isCancelError(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  return (
+    error instanceof DiscoveryError && error.code === DiscoveryErrorCode.CANCELLED
+  );
+}
+
+/** Soft unit failures that should skip a board/page without killing the adapter. */
+export function isSkippableUnitError(error: unknown): boolean {
+  if (error instanceof DiscoveryError) {
+    return (
+      error.code === DiscoveryErrorCode.REQUEST_TIMEOUT ||
+      error.code === DiscoveryErrorCode.CONNECTION_FAILED ||
+      error.code === DiscoveryErrorCode.RATE_LIMITED ||
+      error.code === DiscoveryErrorCode.INVALID_TOOL_RESPONSE
+    );
+  }
+  if (error instanceof HttpError) {
+    return error.status === 429 || error.status >= 500 || error.status === 403;
+  }
+  return true;
+}
+
+export function logSkippedUnit(
+  source: string,
+  unit: string,
+  error: unknown
+): void {
+  const message =
+    error instanceof Error ? error.message : String(error);
+  logger.warn({ source, unit, err: message }, 'Skipping discovery unit after error');
+}

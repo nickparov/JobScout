@@ -1,0 +1,17 @@
+{
+  "id": "744000164088229",
+  "uuid": "43c28637-2d47-4447-8114-e266f7a69b9a",
+  "name": "Full Stack Engineer",
+  "refNumber": "REF21D",
+  "releasedDate": "2026-11-27T19:32:31.838Z",
+  "company": { "identifier": "Equinox", "name": "Equinox" },
+  "location": {
+    "city": "Chicago",
+    "region": "IL",
+    "country": "us",
+    "remote": false,
+    "hybrid": true,
+    "fullLocation": "Chicago, IL, United States"
+  },
+  "typeOfEmployment": { "label": "Full-time" }
+}

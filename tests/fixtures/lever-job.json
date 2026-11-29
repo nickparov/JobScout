@@ -1,0 +1,14 @@
+{
+  "id": "abc-123",
+  "text": "Senior Frontend Engineer",
+  "hostedUrl": "https://jobs.lever.co/spotify/abc-123",
+  "applyUrl": "https://jobs.lever.co/spotify/abc-123/apply",
+  "createdAt": 1792767640768,
+  "workplaceType": "remote",
+  "categories": {
+    "commitment": "Permanent",
+    "location": "Chicago, IL",
+    "allLocations": ["Chicago, IL", "Remote"]
+  },
+  "country": "United States"
+}

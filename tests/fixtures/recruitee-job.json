@@ -1,0 +1,13 @@
+{
+  "id": 12345,
+  "title": "Senior React Developer",
+  "slug": "senior-react-developer",
+  "careers_url": "https://example.recruitee.com/o/senior-react-developer",
+  "apply_url": "https://example.recruitee.com/o/senior-react-developer/c/new",
+  "location": "Chicago, IL (Hybrid)",
+  "remote": false,
+  "hybrid": true,
+  "published_at": "2026-11-20T12:00:00Z",
+  "status": "published",
+  "company_name": "Example Co"
+}

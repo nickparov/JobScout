@@ -1,0 +1,24 @@
+{
+  "totalSize": 1,
+  "jobs": [
+    {
+      "id": "job-uuid-1",
+      "title": "Senior Frontend Engineer",
+      "url": "https://jobs.workable.com/view/abc/remote-senior-frontend-engineer-in-chicago",
+      "workplace": "remote",
+      "employmentType": "Full-time",
+      "created": "2026-11-20T12:00:00.000Z",
+      "updated": "2026-11-21T12:00:00.000Z",
+      "location": {
+        "city": "Chicago",
+        "subregion": "Illinois",
+        "countryName": "United States"
+      },
+      "locations": ["TELECOMMUTE", "Chicago, Illinois, United States"],
+      "company": {
+        "id": "co-1",
+        "title": "Example Co"
+      }
+    }
+  ]
+}
