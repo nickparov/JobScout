@@ -1,0 +1,30 @@
+name: jobscout
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "3001:3001"
+    environment:
+      API_PORT: "3001"
+      SQLITE_PATH: /data/jobs.db
+      CORS_ORIGIN: http://localhost:5173
+      CAREER_DESCRIPTION_PATH: ./docs/career-description.txt
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+    volumes:
+      - ./data:/data
+      - ./docs:/app/docs
+
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: http://localhost:3001
+    depends_on:
+      - api

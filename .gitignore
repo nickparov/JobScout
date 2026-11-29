@@ -14,3 +14,5 @@ coverage/
 docs/simplify-mcp-capabilities.live.json
 docs/exports/*
 !docs/exports/.gitkeep
+docs/external/*
+!docs/external/.gitkeep

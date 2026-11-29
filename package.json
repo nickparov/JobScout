@@ -18,11 +18,13 @@
     "discover:export-unsubmitted": "tsx src/main.ts discover:export-unsubmitted",
     "discover:export-all": "tsx src/main.ts discover:export-all",
     "jobs:auto-apply": "tsx src/main.ts jobs:auto-apply",
+    "jobs:import-urls": "tsx src/main.ts jobs:import-urls",
     "jobs:list": "tsx src/main.ts jobs:list",
     "jobs:stats": "tsx src/main.ts jobs:stats",
     "jobs:stats-all": "tsx src/main.ts jobs:stats-all",
     "jobs:export": "tsx src/main.ts jobs:export",
     "jobs:export-all": "tsx src/main.ts jobs:export-all",
+    "api": "tsx src/server.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
@@ -37,20 +39,34 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "@ai-sdk/openai": "^4.0.125",
     "@modelcontextprotocol/client": "^2.4.0",
+    "ai": "^7.0.184",
     "better-sqlite3": "^11.8.1",
+    "cors": "^2.8.6",
     "dotenv": "^17.2.3",
+    "express": "^5.3.0",
     "keytar": "^7.9.0",
+    "multer": "^2.5.0",
     "open": "^11.0.0",
     "pino": "^9.6.0",
+    "sequelize": "^6.37.8",
+    "sqlite3": "^6.0.1",
     "zod": "^4.2.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
     "@types/node": "^25.0.3",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.0",
     "vitest": "^4.0.15"
+  },
+  "allowScripts": {
+    "sqlite3@6.0.1": true,
+    "better-sqlite3@11.8.1": true
   }
 }

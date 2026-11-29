@@ -1,0 +1,45 @@
+Mykyta Parovyi — Full-Stack Software Engineer with 9+ years of software development experience.
+
+Condensed experience:
+- Holds a Bachelor's degree in Computer Science from the University of Illinois at Chicago.
+- Experienced in developing enterprise fintech applications serving 15,000+ daily users.
+- Specializes in TypeScript, React, Node.js, and scalable full-stack software development.
+- Designs maintainable software systems using Clean Architecture, Hexagonal Architecture, SOLID principles, domain modeling, and event-driven architecture.
+- Experienced in distributed systems, microservices, REST APIs, WebSockets, real-time applications, authentication, and database optimization.
+- Builds asynchronous processing workflows, background workers, message queues, caching, and request deduplication solutions.
+- Strong in performance optimization, reducing application startup time from 8 to 2.5 seconds and measured CPU processing time by approximately 2.6x.
+- Experienced in applied AI engineering, including LLM API integration, prompt engineering, structured outputs, tool calling, AI agent workflows, and LLM evaluation.
+- Leverages AI-assisted development tools such as Cursor and Amazon Q Developer.
+- Owns features end-to-end, from requirements analysis and system design to implementation, testing, deployment, and production troubleshooting.
+- Experienced in mentoring engineers, conducting code reviews, establishing engineering best practices, and providing architectural guidance.
+- Previously developed academic software at the University of Illinois at Chicago and independently delivered custom business applications for clients.
+
+Core technologies:
+- Languages: TypeScript, JavaScript, SQL, PHP.
+- Frontend: React, React Query, Material UI, HTML, CSS.
+- Backend: Node.js, Express.js, Laravel, REST APIs, Socket.IO.
+- Databases: MongoDB, MySQL, SQLite, Mongoose, Sequelize.
+- Infrastructure: Docker, Nginx, AWS CloudWatch, Firebase, Git.
+- Testing and tooling: Vitest, Vite, Webpack, Chrome DevTools, Lighthouse.
+
+Interests:
+- Full-stack, frontend, and software engineering roles with meaningful technical ownership.
+- Designing scalable, reliable, extensible, and maintainable software systems.
+- Distributed systems, software architecture, performance optimization, and applied AI engineering.
+- Product-minded engineering teams that value autonomy, collaboration, technical excellence, and continuous improvement.
+- Solving complex engineering problems and delivering measurable business value.
+
+Preferred opportunities:
+- Mid-level and senior software engineering positions.
+- Chicago-based hybrid or on-site opportunities, or fully remote positions.
+- Startups, growing technology companies, and established enterprise engineering teams.
+
+Writing guidelines:
+- Keep cover letters and introductory messages concise, direct, professional, and natural.
+- Tailor each message to the specific position and company.
+- Prioritize relevant experience and measurable achievements.
+- Emphasize 9+ years of software development experience and enterprise fintech expertise.
+- Avoid generic corporate language, exaggerated claims, and unnecessary filler.
+- Do not invent qualifications, technologies, achievements, or industry experience.
+- Do not imply that all listed technical skills were used professionally at Sun West.
+- Express confidence without sounding arrogant or overly formal.

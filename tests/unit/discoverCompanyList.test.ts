@@ -51,7 +51,7 @@ describe('discoverCompanyList', () => {
   });
 
   it('exports today list to docs/exports-style path', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'autoapply-discover-export-'));
+    const dir = mkdtempSync(join(tmpdir(), 'jobscout-discover-export-'));
     const now = new Date('2026-11-28T15:00:00');
     const path = exportDiscoverCompanyList(
       [
@@ -73,7 +73,7 @@ describe('discoverCompanyList', () => {
   });
 
   it('exports today excluding SUBMITTED', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'autoapply-discover-unsub-'));
+    const dir = mkdtempSync(join(tmpdir(), 'jobscout-discover-unsub-'));
     const now = new Date('2026-11-28T15:00:00');
     const path = exportDiscoverCompanyList(
       [

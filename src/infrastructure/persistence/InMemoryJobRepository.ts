@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { DiscoveredJob, Job } from '../../domain/entities/Job.js';
 import { JobStatus } from '../../domain/enums/JobStatus.js';
-import type { IJobRepository } from '../../application/ports/IJobRepository.js';
+import type {
+  IJobRepository,
+  JobListPageQuery,
+  JobListPageResult,
+} from '../../application/ports/IJobRepository.js';
 
 function initialStatus(job: DiscoveredJob): JobStatus {
   if (job.applicationUrl) return JobStatus.PENDING;
@@ -101,6 +105,34 @@ export class InMemoryJobRepository implements IJobRepository {
 
   async listAll(): Promise<Job[]> {
     return [...this.jobs.values()];
+  }
+
+  async listPage(query: JobListPageQuery): Promise<JobListPageResult> {
+    const statusSet = new Set(query.statuses);
+    let items = [...this.jobs.values()].filter((job) => statusSet.has(job.status));
+
+    items.sort((a, b) => {
+      let primary = 0;
+      if (query.sortBy === 'status') {
+        primary = a.status.localeCompare(b.status);
+      } else {
+        primary = a.discoveredAt.getTime() - b.discoveredAt.getTime();
+      }
+      if (query.sortDir === 'desc') primary = -primary;
+      if (primary !== 0) return primary;
+      if (query.sortBy === 'status') {
+        return b.discoveredAt.getTime() - a.discoveredAt.getTime();
+      }
+      return a.status.localeCompare(b.status);
+    });
+
+    const total = items.length;
+    items = items.slice(query.offset, query.offset + query.limit);
+    return { items, total };
+  }
+
+  async deleteById(id: string): Promise<boolean> {
+    return this.jobs.delete(id);
   }
 
   async stats(): Promise<{

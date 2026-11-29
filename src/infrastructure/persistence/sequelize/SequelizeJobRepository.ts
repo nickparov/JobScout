@@ -1,0 +1,225 @@
+import { randomUUID } from 'node:crypto';
+import { Op } from 'sequelize';
+import type {
+  ApplicationDestination,
+  DiscoveredJob,
+  Job,
+  SponsorshipStatus,
+  WorkplaceType,
+} from '../../../domain/entities/Job.js';
+import { JobSource } from '../../../domain/enums/JobSource.js';
+import { JobStatus } from '../../../domain/enums/JobStatus.js';
+import type {
+  IJobRepository,
+  JobListPageQuery,
+  JobListPageResult,
+} from '../../../application/ports/IJobRepository.js';
+import { JobModel } from './JobModel.js';
+
+function initialStatus(job: DiscoveredJob): JobStatus {
+  return job.applicationUrl ? JobStatus.PENDING : JobStatus.DISCOVERED;
+}
+
+function mapModel(row: JobModel): Job {
+  return {
+    id: row.id,
+    source: row.source as JobSource,
+    title: row.title,
+    company: row.company,
+    status: row.status as JobStatus,
+    discoveredAt: new Date(row.discovered_at),
+    updatedAt: new Date(row.updated_at),
+    ...(row.external_id ? { externalId: row.external_id } : {}),
+    ...(row.employer_requisition_id
+      ? { employerRequisitionId: row.employer_requisition_id }
+      : {}),
+    ...(row.location ? { location: row.location } : {}),
+    ...(row.workplace_type
+      ? { workplaceType: row.workplace_type as WorkplaceType }
+      : {}),
+    ...(row.employment_type ? { employmentType: row.employment_type } : {}),
+    ...(row.salary_min !== null ? { salaryMin: row.salary_min } : {}),
+    ...(row.salary_max !== null ? { salaryMax: row.salary_max } : {}),
+    ...(row.salary_currency ? { salaryCurrency: row.salary_currency } : {}),
+    ...(row.sponsorship_status
+      ? { sponsorshipStatus: row.sponsorship_status as SponsorshipStatus }
+      : {}),
+    ...(row.source_url ? { sourceUrl: row.source_url } : {}),
+    ...(row.application_url ? { applicationUrl: row.application_url } : {}),
+    ...(row.application_destination
+      ? {
+          applicationDestination:
+            row.application_destination as ApplicationDestination,
+        }
+      : {}),
+    ...(row.posted_at ? { postedAt: new Date(row.posted_at) } : {}),
+  };
+}
+
+export class SequelizeJobRepository implements IJobRepository {
+  async upsertDiscoveredJob(
+    job: DiscoveredJob
+  ): Promise<{ job: Job; inserted: boolean }> {
+    const existing = await this.findExisting(job);
+    const now = new Date().toISOString();
+
+    if (existing) {
+      await JobModel.update(
+        {
+          title: job.title,
+          company: job.company,
+          location: job.location ?? null,
+          workplace_type: job.workplaceType ?? null,
+          employment_type: job.employmentType ?? null,
+          salary_min: job.salaryMin ?? null,
+          salary_max: job.salaryMax ?? null,
+          salary_currency: job.salaryCurrency ?? null,
+          sponsorship_status: job.sponsorshipStatus ?? null,
+          source_url: job.sourceUrl ?? null,
+          application_url: job.applicationUrl ?? existing.application_url,
+          application_destination:
+            job.applicationDestination ?? existing.application_destination,
+          posted_at: job.postedAt?.toISOString() ?? null,
+          external_id: job.externalId ?? existing.external_id,
+          employer_requisition_id:
+            job.employerRequisitionId ?? existing.employer_requisition_id,
+          updated_at: now,
+        },
+        { where: { id: existing.id } }
+      );
+      const updated = await this.findById(existing.id);
+      if (!updated) throw new Error('Failed to load updated job');
+      return { job: updated, inserted: false };
+    }
+
+    const id = randomUUID();
+    await JobModel.create({
+      id,
+      source: job.source,
+      external_id: job.externalId ?? null,
+      employer_requisition_id: job.employerRequisitionId ?? null,
+      title: job.title,
+      company: job.company,
+      location: job.location ?? null,
+      workplace_type: job.workplaceType ?? null,
+      employment_type: job.employmentType ?? null,
+      salary_min: job.salaryMin ?? null,
+      salary_max: job.salaryMax ?? null,
+      salary_currency: job.salaryCurrency ?? null,
+      sponsorship_status: job.sponsorshipStatus ?? null,
+      source_url: job.sourceUrl ?? null,
+      application_url: job.applicationUrl ?? null,
+      application_destination: job.applicationDestination ?? null,
+      posted_at: job.postedAt?.toISOString() ?? null,
+      status: initialStatus(job),
+      discovered_at: now,
+      updated_at: now,
+    });
+
+    const created = await this.findById(id);
+    if (!created) throw new Error('Failed to load created job');
+    return { job: created, inserted: true };
+  }
+
+  async findByStatus(status: JobStatus): Promise<Job[]> {
+    const rows = await JobModel.findAll({
+      where: { status },
+      order: [['discovered_at', 'DESC']],
+    });
+    return rows.map(mapModel);
+  }
+
+  async findById(id: string): Promise<Job | null> {
+    const row = await JobModel.findByPk(id);
+    return row ? mapModel(row) : null;
+  }
+
+  async findByApplicationUrl(applicationUrl: string): Promise<Job | null> {
+    const row = await JobModel.findOne({
+      where: { application_url: applicationUrl },
+    });
+    return row ? mapModel(row) : null;
+  }
+
+  async updateStatus(id: string, status: JobStatus): Promise<void> {
+    await JobModel.update(
+      { status, updated_at: new Date().toISOString() },
+      { where: { id } }
+    );
+  }
+
+  async listAll(): Promise<Job[]> {
+    const rows = await JobModel.findAll({
+      order: [['discovered_at', 'DESC']],
+    });
+    return rows.map(mapModel);
+  }
+
+  async listPage(query: JobListPageQuery): Promise<JobListPageResult> {
+    if (query.statuses.length === 0) {
+      return { items: [], total: 0 };
+    }
+
+    const sortColumn =
+      query.sortBy === 'status' ? 'status' : 'discovered_at';
+    const sortDir = query.sortDir === 'asc' ? 'ASC' : 'DESC';
+    const secondaryOrder: [string, string] =
+      query.sortBy === 'status'
+        ? ['discovered_at', 'DESC']
+        : ['status', 'ASC'];
+
+    const { rows, count } = await JobModel.findAndCountAll({
+      where: { status: { [Op.in]: query.statuses } },
+      order: [[sortColumn, sortDir], secondaryOrder],
+      limit: query.limit,
+      offset: query.offset,
+    });
+
+    return { items: rows.map(mapModel), total: count };
+  }
+
+  async deleteById(id: string): Promise<boolean> {
+    const deleted = await JobModel.destroy({ where: { id } });
+    return deleted > 0;
+  }
+
+  async stats(): Promise<{
+    total: number;
+    byStatus: Record<string, number>;
+    withApplicationUrl: number;
+    withoutApplicationUrl: number;
+  }> {
+    const all = await this.listAll();
+    const byStatus: Record<string, number> = {};
+    let withApplicationUrl = 0;
+    let withoutApplicationUrl = 0;
+    for (const job of all) {
+      byStatus[job.status] = (byStatus[job.status] ?? 0) + 1;
+      if (job.applicationUrl) withApplicationUrl += 1;
+      else withoutApplicationUrl += 1;
+    }
+    return { total: all.length, byStatus, withApplicationUrl, withoutApplicationUrl };
+  }
+
+  private async findExisting(job: DiscoveredJob): Promise<JobModel | null> {
+    if (job.externalId) {
+      const byExternal = await JobModel.findOne({
+        where: { source: job.source, external_id: job.externalId },
+      });
+      if (byExternal) return byExternal;
+    }
+    if (job.applicationUrl) {
+      const byUrl = await JobModel.findOne({
+        where: { application_url: job.applicationUrl },
+      });
+      if (byUrl) return byUrl;
+    }
+    if (job.employerRequisitionId) {
+      const byReq = await JobModel.findOne({
+        where: { employer_requisition_id: job.employerRequisitionId },
+      });
+      if (byReq) return byReq;
+    }
+    return null;
+  }
+}

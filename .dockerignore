@@ -1,0 +1,10 @@
+node_modules
+ui/node_modules
+dist
+.git
+docs/exports
+*.db
+*.db-*
+.env
+agent-transcripts
+.cursor

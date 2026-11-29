@@ -31,6 +31,16 @@ const envSchema = z.object({
   COMPANY_BOARDS_PATH: z.string().default('./data/company-boards.json'),
   JOB_REPO: z.enum(['memory', 'sqlite']).default('sqlite'),
   SQLITE_PATH: z.string().default('./data/jobs.db'),
+  API_PORT: z.coerce.number().int().positive().default(3001),
+  CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  /** Optional — required for Write / cover-letter generation endpoints. */
+  OPENAI_API_KEY: z.preprocess(
+    (value) =>
+      typeof value === 'string' && value.trim() === '' ? undefined : value,
+    z.string().min(1).optional()
+  ),
+  OPENAI_MODEL: z.string().min(1).default('gpt-4o-mini'),
+  CAREER_DESCRIPTION_PATH: z.string().default('./docs/career-description.txt'),
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),

@@ -13,6 +13,8 @@ export interface CliArgs {
   nationwideRemote?: boolean;
   /** Absolute URL (e.g. auth:metadata client metadata). */
   url?: string;
+  /** Path to JSON URL-array file for jobs:import-urls. */
+  file?: string;
   noThrottle: boolean;
   persist: boolean;
   force: boolean;
@@ -115,6 +117,12 @@ export function parseArgs(argv: string[]): CliArgs {
       if (value !== undefined) args.url = value;
     } else if (token?.startsWith('--url=')) {
       args.url = token.slice('--url='.length);
+    } else if (token === '--file') {
+      const value = rest[i + 1];
+      i += 1;
+      if (value !== undefined) args.file = value;
+    } else if (token?.startsWith('--file=')) {
+      args.file = token.slice('--file='.length);
     }
   }
 
@@ -136,6 +144,7 @@ Usage:
   npm run discover:export-unsubmitted
   npm run discover:export-all
   npm run jobs:auto-apply -- [--jobsnum N] [--no-throttle]
+  npm run jobs:import-urls -- --file path/to/urls.json
   npm run jobs:list -- [--status STATUS]
   npm run jobs:stats
   npm run jobs:stats-all
@@ -156,6 +165,7 @@ Discover options (CLI overrides src/config/jobSearch.config.ts):
 Other flags:
   --jobsnum N               Autopilot submissions to attempt (default 30)
   --url URL                 Client metadata URL for auth:metadata
+  --file PATH               JSON array of URL strings (jobs:import-urls)
   --limit N                 Discover insert cap
   --force                   Clear stored tokens first (auth:simplify)
   --no-throttle             Disable 2-5s MCP pacing (Autopilot testing only)
@@ -167,6 +177,7 @@ Notes:
   discover:export-unsubmitted → today only, exclude SUBMITTED
   jobs:stats / jobs:export → JSON/count helpers (unchanged)
   jobs:auto-apply          → Simplify Autopilot only (MCP)
+  jobs:import-urls         → import JSON URL list into SQLite (EXTERNAL / PENDING)
 
 jobs:auto-apply exits:
   0   target_reached | feed_exhausted | credits_exhausted | safety_limit | pagination_loop

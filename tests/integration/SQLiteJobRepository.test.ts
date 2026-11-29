@@ -17,7 +17,7 @@ describe('SQLiteJobRepository', () => {
   });
 
   it('upserts, preserves status, and reports stats', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'autoapply-'));
+    const dir = mkdtempSync(join(tmpdir(), 'jobscout-'));
     dirs.push(dir);
     const db = openDatabase(join(dir, 'jobs.db'));
     const repo = new SQLiteJobRepository(db);
@@ -61,6 +61,19 @@ describe('SQLiteJobRepository', () => {
     expect(stats.total).toBe(2);
     expect(stats.withApplicationUrl).toBe(1);
     expect(stats.withoutApplicationUrl).toBe(1);
+
+    const page = await repo.listPage({
+      statuses: [JobStatus.PENDING, JobStatus.IN_PROGRESS],
+      sortBy: 'status',
+      sortDir: 'asc',
+      limit: 50,
+      offset: 0,
+    });
+    expect(page.total).toBe(1);
+    expect(page.items[0]?.status).toBe(JobStatus.IN_PROGRESS);
+
+    expect(await repo.deleteById(first.job.id)).toBe(true);
+    expect(await repo.findById(first.job.id)).toBeNull();
 
     db.close();
   });

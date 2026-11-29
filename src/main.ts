@@ -261,6 +261,27 @@ async function main(): Promise<void> {
         break;
       }
 
+      case 'jobs:import-urls': {
+        if (!args.file) {
+          console.error('Usage: npm run jobs:import-urls -- --file path/to/urls.json');
+          process.exitCode = 2;
+          break;
+        }
+        try {
+          const result = await app.importJobsFromUrlFile.execute({ filePath: args.file });
+          console.log('\nURL IMPORT SUMMARY\n');
+          console.log(`Read:          ${String(result.read).padStart(8)}`);
+          console.log(`Invalid:       ${String(result.invalid).padStart(8)}`);
+          console.log(`Unique:        ${String(result.unique).padStart(8)}`);
+          console.log(`Inserted:      ${String(result.inserted).padStart(8)}`);
+          console.log(`Rediscovered:  ${String(result.rediscovered).padStart(8)}`);
+        } catch (error) {
+          console.error(error instanceof Error ? error.message : String(error));
+          process.exitCode = 2;
+        }
+        break;
+      }
+
       case 'jobs:list': {
         const status = args.status as JobStatus | undefined;
         const jobs = status

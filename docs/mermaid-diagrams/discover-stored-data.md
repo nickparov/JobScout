@@ -6,7 +6,7 @@ What JobScout discovery persists (SQLite `jobs` table by default; same shape in 
 erDiagram
   JOBS {
     text id PK "UUID"
-    text source "GREENHOUSE LEVER ASHBY HIMALAYAS SMARTRECRUITERS RECRUITEE JOBICY WORKDAY WORKABLE RIPPLING SIMPLIFY"
+    text source "GREENHOUSE LEVER ASHBY HIMALAYAS SMARTRECRUITERS RECRUITEE JOBICY WORKDAY WORKABLE RIPPLING SIMPLIFY EXTERNAL"
     text external_id "source-native id; UNIQUE with source"
     text employer_requisition_id "optional cross-source key; unique when set"
     text title

@@ -11,4 +11,6 @@ export enum JobSource {
   WORKDAY = 'WORKDAY',
   WORKABLE = 'WORKABLE',
   RIPPLING = 'RIPPLING',
+  /** Manual / JSON URL import (jobs:import-urls). */
+  EXTERNAL = 'EXTERNAL',
 }

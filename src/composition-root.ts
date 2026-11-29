@@ -8,6 +8,7 @@ import { JobDiscoveryService } from './application/services/JobDiscoveryService.
 import { JobFilteringService } from './application/services/JobFilteringService.js';
 import { DiscoverJobs } from './application/use-cases/DiscoverJobs.js';
 import { AutoApplySimplifyJobs } from './application/use-cases/AutoApplySimplifyJobs.js';
+import { ImportJobsFromUrlFile } from './application/use-cases/ImportJobsFromUrlFile.js';
 import type { IJobRepository } from './application/ports/IJobRepository.js';
 import type { IJobDiscoveryAdapter } from './application/ports/IJobDiscoveryAdapter.js';
 import { SimplifyAutoApplyAdapter } from './infrastructure/simplify/SimplifyAutoApplyAdapter.js';
@@ -41,6 +42,7 @@ export interface AppContext {
   discoveryService: JobDiscoveryService;
   discoveryAdapters: IJobDiscoveryAdapter[];
   autoApplySimplifyJobs: AutoApplySimplifyJobs;
+  importJobsFromUrlFile: ImportJobsFromUrlFile;
 }
 
 export function createApp(envOverrides: Record<string, string | undefined> = {}): AppContext {
@@ -104,6 +106,7 @@ export function createApp(envOverrides: Record<string, string | undefined> = {})
   );
   const discoverJobs = new DiscoverJobs(discoveryService);
   const autoApplySimplifyJobs = new AutoApplySimplifyJobs(autoApplyAdapter, repository);
+  const importJobsFromUrlFile = new ImportJobsFromUrlFile(repository);
 
   return {
     env,
@@ -117,5 +120,6 @@ export function createApp(envOverrides: Record<string, string | undefined> = {})
     discoveryService,
     discoveryAdapters,
     autoApplySimplifyJobs,
+    importJobsFromUrlFile,
   };
 }

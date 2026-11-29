@@ -1,6 +1,22 @@
 import type { DiscoveredJob, Job } from '../../domain/entities/Job.js';
 import type { JobStatus } from '../../domain/enums/JobStatus.js';
 
+export type JobListSortBy = 'status' | 'discoveredAt';
+export type JobListSortDir = 'asc' | 'desc';
+
+export interface JobListPageQuery {
+  statuses: JobStatus[];
+  sortBy: JobListSortBy;
+  sortDir: JobListSortDir;
+  limit: number;
+  offset: number;
+}
+
+export interface JobListPageResult {
+  items: Job[];
+  total: number;
+}
+
 export interface IJobRepository {
   upsertDiscoveredJob(job: DiscoveredJob): Promise<{
     job: Job;
@@ -16,6 +32,10 @@ export interface IJobRepository {
   updateStatus(id: string, status: JobStatus): Promise<void>;
 
   listAll(): Promise<Job[]>;
+
+  listPage(query: JobListPageQuery): Promise<JobListPageResult>;
+
+  deleteById(id: string): Promise<boolean>;
 
   stats(): Promise<{
     total: number;

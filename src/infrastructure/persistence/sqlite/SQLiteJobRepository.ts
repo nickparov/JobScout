@@ -9,7 +9,11 @@ import type {
 } from '../../../domain/entities/Job.js';
 import { JobSource } from '../../../domain/enums/JobSource.js';
 import { JobStatus } from '../../../domain/enums/JobStatus.js';
-import type { IJobRepository } from '../../../application/ports/IJobRepository.js';
+import type {
+  IJobRepository,
+  JobListPageQuery,
+  JobListPageResult,
+} from '../../../application/ports/IJobRepository.js';
 
 interface JobRow {
   id: string;
@@ -195,6 +199,43 @@ export class SQLiteJobRepository implements IJobRepository {
       .prepare('SELECT * FROM jobs ORDER BY discovered_at DESC')
       .all() as JobRow[];
     return rows.map(mapRow);
+  }
+
+  async listPage(query: JobListPageQuery): Promise<JobListPageResult> {
+    if (query.statuses.length === 0) {
+      return { items: [], total: 0 };
+    }
+
+    const placeholders = query.statuses.map(() => '?').join(', ');
+    const sortColumn =
+      query.sortBy === 'status' ? 'status' : 'discovered_at';
+    const sortDir = query.sortDir === 'asc' ? 'ASC' : 'DESC';
+    const secondary =
+      query.sortBy === 'status'
+        ? ', discovered_at DESC'
+        : ', status ASC';
+
+    const totalRow = this.db
+      .prepare(
+        `SELECT COUNT(*) AS count FROM jobs WHERE status IN (${placeholders})`
+      )
+      .get(...query.statuses) as { count: number };
+
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM jobs
+         WHERE status IN (${placeholders})
+         ORDER BY ${sortColumn} ${sortDir}${secondary}
+         LIMIT ? OFFSET ?`
+      )
+      .all(...query.statuses, query.limit, query.offset) as JobRow[];
+
+    return { items: rows.map(mapRow), total: totalRow.count };
+  }
+
+  async deleteById(id: string): Promise<boolean> {
+    const result = this.db.prepare('DELETE FROM jobs WHERE id = ?').run(id);
+    return result.changes > 0;
   }
 
   async stats(): Promise<{

@@ -1,0 +1,18 @@
+import type { Job } from '../../domain/entities/Job.js';
+import { JobStatus } from '../../domain/enums/JobStatus.js';
+import { JobNotFoundError } from '../../domain/errors/JobNotFoundError.js';
+import type { IJobRepository } from '../ports/IJobRepository.js';
+
+export class MarkJobApplied {
+  constructor(private readonly repository: IJobRepository) {}
+
+  async execute(id: string): Promise<Job> {
+    const existing = await this.repository.findById(id);
+    if (!existing) throw new JobNotFoundError(id);
+
+    await this.repository.updateStatus(id, JobStatus.SUBMITTED);
+    const updated = await this.repository.findById(id);
+    if (!updated) throw new JobNotFoundError(id);
+    return updated;
+  }
+}

@@ -19,7 +19,9 @@ Built as a hands-on portfolio project: Clean / Hexagonal TypeScript, real multi-
 
 ## Platform
 
-**macOS only.** Requires Node.js **20 or 22**, macOS Keychain, and a browser for the OAuth loopback flow. There is no Docker image.
+**macOS** for the CLI Autopilot path (Keychain + OAuth loopback). Requires Node.js **20 or 22**.
+
+The **jobs board** (Express API + React UI) runs locally or via Docker Compose against the same SQLite file; it does not need Simplify auth.
 
 Autopilot also needs a **Simplify+** subscription and a public Client ID Metadata Document (CIMD) you host yourself.
 
@@ -64,7 +66,7 @@ flowchart LR
 | **Discover** | HTTP adapters → filter → dedupe → SQLite. No MCP. |
 | **Autopilot** | MCP `get_my_matches` / `search_jobs` → `auto_apply_to_job`. Updates job status when applicable. |
 
-Deeper diagrams: [discover flow](docs/mermaid-diagrams/discover-flow.md) · [stored data](docs/mermaid-diagrams/discover-stored-data.md) · [autopilot flow](docs/mermaid-diagrams/autopilot-flow.md)
+Deeper diagrams: [discover flow](docs/mermaid-diagrams/discover-flow.md) · [stored data](docs/mermaid-diagrams/discover-stored-data.md) · [autopilot flow](docs/mermaid-diagrams/autopilot-flow.md) · [UI pages](docs/mermaid-diagrams/ui-pages.md) · [API endpoints](docs/mermaid-diagrams/api-endpoints.md)
 
 ## Commands
 
@@ -74,6 +76,7 @@ Deeper diagrams: [discover flow](docs/mermaid-diagrams/discover-flow.md) · [sto
 | `npm run discover:stats` / `stats-all` | Company + URL stats |
 | `npm run discover:export*` | Text exports under `docs/exports/` (gitignored) |
 | `npm run jobs:auto-apply` | Simplify Autopilot (`--jobsnum`, `--no-throttle`) |
+| `npm run jobs:import-urls` | Import a JSON array of apply URLs (`--file`) into SQLite as `EXTERNAL` / `PENDING` |
 | `npm run jobs:list` / `stats` / `export*` | Job store helpers |
 | `npm run auth:simplify` | OAuth login (Keychain) |
 | `npm run auth:logout` | Clear Keychain tokens |
@@ -81,18 +84,45 @@ Deeper diagrams: [discover flow](docs/mermaid-diagrams/discover-flow.md) · [sto
 
 Run `npx tsx src/main.ts help` for full flag help.
 
+## Jobs board (UI + API)
+
+React UI + Express API against the same SQLite file:
+
+| Page | Purpose |
+| --- | --- |
+| **Jobs** | PENDING / SUBMITTED list (50/page); mark applied, unmark, delete |
+| **Write** | Paste a JD → generate short welcome message or cover letter (OpenAI via Vercel AI SDK) |
+| **Import** | Upload JSON URL arrays (`jobs:import-urls`) |
+| **Stats** | Bar chart of SUBMITTED jobs for the last 7 local days |
+| **Ops** | Start Discover with a max-new-jobs limit; poll progress + log |
+
+**Autopilot is CLI-only** (`npm run jobs:auto-apply`) — not available in the UI/API.
+
+```bash
+# Local
+npm run api                 # Express on :3001 (Sequelize → data/jobs.db)
+cd ui && npm install && npm run dev   # React on :5173
+
+# Or both containers (shared ./data volume)
+docker compose up --build
+# UI http://localhost:5173  ·  API http://localhost:3001/health
+```
+
 ## Project layout
 
 ```text
 src/
   application/     # use cases, ports, services
   domain/          # entities, enums, pure types
-  infrastructure/  # discovery adapters, MCP, SQLite
-  presentation/    # CLI parsing + presenters
+  infrastructure/  # discovery adapters, MCP, SQLite + Sequelize
+  presentation/    # CLI + Express HTTP adapter
   config/          # env + jobSearch.config.ts
+  server.ts        # jobs API entrypoint
+ui/                # React + Vite jobs board
 data/              # company-boards.json; local jobs.db (gitignored)
 docs/              # setup, architecture notes, mermaid flows
 public/            # OAuth CIMD template
+docker-compose.yml # api + ui
 ```
 
 ## Docs
@@ -107,6 +137,8 @@ public/            # OAuth CIMD template
 | --- | --- |
 | Keywords, location, workplace | [`src/config/jobSearch.config.ts`](src/config/jobSearch.config.ts) |
 | ATS board tokens / Workday sites | [`data/company-boards.json`](data/company-boards.json) |
+| Condensed career bio (Write page) | [`docs/career-description.txt`](docs/career-description.txt) |
+| OpenAI key / model for Write | `OPENAI_API_KEY`, `OPENAI_MODEL` in [`.env.example`](.env.example) |
 | Env defaults | [`.env.example`](.env.example) → copy to `.env` (never commit `.env`) |
 
 ## Development

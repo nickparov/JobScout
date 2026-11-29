@@ -1,0 +1,27 @@
+FROM node:20-bookworm-slim
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends python3 make g++ \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+# Prebuilt sqlite3/better-sqlite3 binaries often need newer glibc than bookworm;
+# compile against the image libc instead.
+RUN npm ci \
+  && npm rebuild sqlite3 better-sqlite3 --build-from-source
+
+COPY tsconfig.json ./
+COPY src ./src
+COPY docs ./docs
+
+ENV NODE_ENV=production
+ENV API_PORT=3001
+ENV SQLITE_PATH=/data/jobs.db
+ENV CORS_ORIGIN=http://localhost:5173
+ENV CAREER_DESCRIPTION_PATH=./docs/career-description.txt
+
+EXPOSE 3001
+
+CMD ["npx", "tsx", "src/server.ts"]

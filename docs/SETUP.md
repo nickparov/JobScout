@@ -90,7 +90,27 @@ Logout:
 npm run auth:logout
 ```
 
-## 5. Autopilot
+## 5. Jobs board UI
+
+```bash
+npm run api
+cd ui && npm install && npm run dev
+```
+
+Open http://localhost:5173 — **Jobs**, **Import**, **Stats** (submitted last 7 days), **Ops** (Discover with a job limit). Autopilot remains CLI-only.
+
+## 6. Import external URL lists
+
+Import a JSON **array of URL strings** (LinkedIn `safety/go` wrappers are unwrapped to the destination apply URL):
+
+```bash
+npm run jobs:import-urls -- --file docs/external/links_29_nov.json
+npm run jobs:list -- --status PENDING
+```
+
+Rows are stored as `source=EXTERNAL` with status `PENDING`. Personal dumps under `docs/external/` are gitignored.
+
+## 7. Autopilot
 
 Ensure your Simplify Autopilot profile is complete (resume, settings) in the Simplify product UI.
 
@@ -108,7 +128,7 @@ npm run jobs:auto-apply -- --jobsnum 3 --no-throttle
 
 Autopilot does **not** drain the discovery `PENDING` queue; it uses Simplify matches/search feeds. Discovery exports remain useful for manual review.
 
-## Troubleshooting
+## 8. Troubleshooting
 
 | Symptom | What to try |
 | --- | --- |

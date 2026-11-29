@@ -24,7 +24,7 @@ describe('exportJobs', () => {
   });
 
   it('exports today scope with byDay payload', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'autoapply-export-'));
+    const dir = mkdtempSync(join(tmpdir(), 'jobscout-export-'));
     dirs.push(dir);
     const now = new Date(2026, 10, 28, 15, 4, 9);
 
@@ -65,7 +65,7 @@ describe('exportJobs', () => {
   });
 
   it('exports all scope grouped by day newest first', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'autoapply-export-'));
+    const dir = mkdtempSync(join(tmpdir(), 'jobscout-export-'));
     dirs.push(dir);
     const now = new Date(2026, 10, 28, 15, 4, 9);
 
