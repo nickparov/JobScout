@@ -4,6 +4,8 @@
 
 JobScout is a local TypeScript CLI for macOS. It discovers openings from **10 sources** (Greenhouse, Lever, Ashby, Himalayas, SmartRecruiters, Recruitee, Jobicy, Workday, Workable, Rippling), stores them in SQLite, and can submit via **Simplify Autopilot** over MCP—without driving a browser against employer sites.
 
+![JobScout jobs board](docs/screenshots/screenshot1.png)
+
 ## Why it exists
 
 Built as a hands-on portfolio project: Clean / Hexagonal TypeScript, real multi-adapter discovery, OAuth + MCP integration, and a durable local job store. Discovery never talks to Simplify; Autopilot never scrapes ATS HTML.
