@@ -18,7 +18,10 @@ export interface JobListPageResult {
 }
 
 export interface IJobRepository {
-  upsertDiscoveredJob(job: DiscoveredJob): Promise<{
+  upsertDiscoveredJob(
+    job: DiscoveredJob,
+    options?: { preferredStatus?: JobStatus }
+  ): Promise<{
     job: Job;
     inserted: boolean;
   }>;

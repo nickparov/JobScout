@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { JobFilteringService } from '../../src/application/services/JobFilteringService.js';
+import {
+  JobFilteringService,
+  titleMatchesKeywords,
+} from '../../src/application/services/JobFilteringService.js';
 import { JobSource } from '../../src/domain/enums/JobSource.js';
 import type { DiscoveredJob } from '../../src/domain/entities/Job.js';
 import type { JobSearchCriteria } from '../../src/domain/types/JobSearchCriteria.js';
@@ -8,6 +11,7 @@ const baseCriteria: JobSearchCriteria = {
   keywords: ['Frontend Engineer', 'React Developer'],
   location: 'Chicago, IL',
   workplaceTypes: ['REMOTE', 'HYBRID'],
+  locationScope: 'CHICAGO_PLUS_US_REMOTE',
   includeNationwideRemote: true,
   includePersonalizedMatches: true,
   includeKeywordSearch: true,
@@ -90,7 +94,7 @@ describe('JobFilteringService', () => {
     expect(outcome.decision).toBe('REJECT');
   });
 
-  it('rejects hybrid outside Chicago', () => {
+  it('rejects hybrid outside Chicago under Chicago scopes', () => {
     const outcome = service.evaluate(
       job({
         title: 'Frontend Engineer',
@@ -99,6 +103,57 @@ describe('JobFilteringService', () => {
         workplaceType: 'HYBRID',
       }),
       baseCriteria
+    );
+    expect(outcome.decision).toBe('REJECT');
+  });
+
+  it('accepts NYC hybrid under US_REMOTE_HYBRID scope', () => {
+    const outcome = service.evaluate(
+      job({
+        title: 'Frontend Engineer',
+        company: 'NYC Hybrid',
+        location: 'New York, NY',
+        workplaceType: 'HYBRID',
+      }),
+      {
+        ...baseCriteria,
+        locationScope: 'US_REMOTE_HYBRID',
+        includeNationwideRemote: true,
+      }
+    );
+    expect(outcome.decision).toBe('ACCEPT');
+  });
+
+  it('rejects non-US hybrid under US_REMOTE_HYBRID scope', () => {
+    const outcome = service.evaluate(
+      job({
+        title: 'Frontend Engineer',
+        company: 'London Hybrid',
+        location: 'London, UK',
+        workplaceType: 'HYBRID',
+      }),
+      {
+        ...baseCriteria,
+        locationScope: 'US_REMOTE_HYBRID',
+        includeNationwideRemote: true,
+      }
+    );
+    expect(outcome.decision).toBe('REJECT');
+  });
+
+  it('rejects clear US remote outside Chicago under CHICAGO_METRO', () => {
+    const outcome = service.evaluate(
+      job({
+        title: 'React Developer',
+        company: 'Remote Co',
+        location: 'Remote - United States',
+        workplaceType: 'REMOTE',
+      }),
+      {
+        ...baseCriteria,
+        locationScope: 'CHICAGO_METRO',
+        includeNationwideRemote: false,
+      }
     );
     expect(outcome.decision).toBe('REJECT');
   });
@@ -191,8 +246,53 @@ describe('JobFilteringService', () => {
         location: 'Remote',
         workplaceType: 'REMOTE',
       }),
-      { ...baseCriteria, includeNationwideRemote: false }
+      {
+        ...baseCriteria,
+        locationScope: 'CHICAGO_METRO',
+        includeNationwideRemote: false,
+      }
     );
     expect(outcome.decision).toBe('NEEDS_REVIEW');
+  });
+
+  it('accepts Front End / Full-Stack title variants via role normalization', () => {
+    const keywords = [
+      'Senior Frontend Engineer',
+      'Frontend Engineer',
+      'React Developer',
+      'Frontend Software Engineer',
+      'Full Stack Engineer',
+      'Senior React Developer',
+      'Software Engineer',
+    ];
+
+    expect(titleMatchesKeywords('Front End Engineer', keywords)).toBe(true);
+    expect(titleMatchesKeywords('Full-Stack Engineer', keywords)).toBe(true);
+    expect(
+      titleMatchesKeywords('Senior Front-End Software Engineer', keywords)
+    ).toBe(true);
+
+    const frontEnd = service.evaluate(
+      job({
+        title: 'Front End Engineer',
+        company: 'Rewards Network',
+        location: 'Chicago, IL',
+        workplaceType: 'HYBRID',
+      }),
+      { ...baseCriteria, keywords }
+    );
+    expect(frontEnd.decision).toBe('ACCEPT');
+
+    const devops = service.evaluate(
+      job({
+        title: 'DevOps Engineer',
+        company: 'Ops Co',
+        location: 'Chicago, IL',
+        workplaceType: 'HYBRID',
+      }),
+      { ...baseCriteria, keywords: ['Frontend Engineer', 'React Developer'] }
+    );
+    expect(devops.decision).toBe('REJECT');
+    expect(devops.reason).toBe('title_not_relevant');
   });
 });

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  batchJobs,
   deleteJob,
   fetchJobsPage,
   markApplied,
   unmarkPending,
+  type BatchJobAction,
   type JobDto,
   type SortDir,
 } from '../../api';
@@ -19,6 +21,13 @@ export function JobsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [busyBatch, setBusyBatch] = useState(false);
+
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -43,6 +52,10 @@ export function JobsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    clearSelection();
+  }, [page, sortDir, clearSelection]);
 
   async function handleApply(job: JobDto) {
     if (job.applicationUrl) {
@@ -95,10 +108,72 @@ export function JobsPage() {
     }
   }
 
+  function toggleSelectionMode() {
+    setSelectionMode((on) => {
+      if (on) clearSelection();
+      return !on;
+    });
+  }
+
+  function toggleSelect(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    setSelectedIds((prev) => {
+      const allSelected =
+        items.length > 0 && items.every((job) => prev.has(job.id));
+      if (allSelected) return new Set();
+      return new Set(items.map((job) => job.id));
+    });
+  }
+
+  async function handleBatch(action: BatchJobAction) {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+
+    setBusyBatch(true);
+    setError(null);
+    try {
+      const result = await batchJobs(ids, action);
+      clearSelection();
+
+      if (action === 'remove') {
+        const remaining = items.filter((row) => !ids.includes(row.id));
+        if (remaining.length === 0 && page > 1) {
+          setPage((p) => p - 1);
+        } else {
+          await load();
+        }
+        return;
+      }
+
+      if ('items' in result) {
+        const byId = new Map(result.items.map((job) => [job.id, job]));
+        setItems((prev) =>
+          prev.map((row) => byId.get(row.id) ?? row)
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : `Failed to ${action} selected jobs`
+      );
+    } finally {
+      setBusyBatch(false);
+    }
+  }
+
   function toggleStatusSort() {
     setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
     setPage(1);
   }
+
+  const selectedCount = selectedIds.size;
 
   return (
     <>
@@ -108,7 +183,7 @@ export function JobsPage() {
           type="button"
           className={`icon-btn reload-btn${loading ? ' is-loading' : ''}`}
           onClick={() => void load()}
-          disabled={loading}
+          disabled={loading || busyBatch}
           aria-label="Reload jobs"
           title="Reload"
         >
@@ -120,7 +195,45 @@ export function JobsPage() {
         <div className="toolbar-group">
           <button
             type="button"
-            disabled={page <= 1 || loading}
+            className={selectionMode ? 'primary' : undefined}
+            onClick={toggleSelectionMode}
+            disabled={busyBatch}
+            aria-pressed={selectionMode}
+          >
+            {selectionMode ? 'Done' : 'Select'}
+          </button>
+          {selectionMode && selectedCount > 0 ? (
+            <>
+              <span className="page-meta">{selectedCount} selected</span>
+              <button
+                type="button"
+                disabled={busyBatch}
+                onClick={() => void handleBatch('apply')}
+              >
+                Mark applied
+              </button>
+              <button
+                type="button"
+                disabled={busyBatch}
+                onClick={() => void handleBatch('unmark')}
+              >
+                Unmark
+              </button>
+              <button
+                type="button"
+                className="danger"
+                disabled={busyBatch}
+                onClick={() => void handleBatch('remove')}
+              >
+                Remove
+              </button>
+            </>
+          ) : null}
+        </div>
+        <div className="toolbar-group">
+          <button
+            type="button"
+            disabled={page <= 1 || loading || busyBatch}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
           >
             Prev
@@ -130,7 +243,7 @@ export function JobsPage() {
           </span>
           <button
             type="button"
-            disabled={page >= totalPages || loading}
+            disabled={page >= totalPages || loading || busyBatch}
             onClick={() => setPage((p) => p + 1)}
           >
             Next
@@ -145,7 +258,12 @@ export function JobsPage() {
         loading={loading}
         busyId={busyId}
         sortDir={sortDir}
+        selectionMode={selectionMode}
+        selectedIds={selectedIds}
+        busyBatch={busyBatch}
         onToggleStatusSort={toggleStatusSort}
+        onToggleSelectAll={toggleSelectAll}
+        onToggleSelect={toggleSelect}
         onApply={(job) => void handleApply(job)}
         onUnmark={(job) => void handleUnmark(job)}
         onRemove={(job) => void handleRemove(job)}

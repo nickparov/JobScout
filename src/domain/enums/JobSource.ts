@@ -13,4 +13,6 @@ export enum JobSource {
   RIPPLING = 'RIPPLING',
   /** Manual / JSON URL import (jobs:import-urls). */
   EXTERNAL = 'EXTERNAL',
+  /** Agent / general web discovery when ATS source is unknown. */
+  WEB = 'WEB',
 }

@@ -2,6 +2,7 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import multer, { MulterError } from 'multer';
 import { z } from 'zod';
 import { JobNotFoundError } from '../../domain/errors/JobNotFoundError.js';
+import type { BatchJobActions } from '../../application/use-cases/BatchJobActions.js';
 import type { DeleteJob } from '../../application/use-cases/DeleteJob.js';
 import type { ImportJobsFromUrlFile } from '../../application/use-cases/ImportJobsFromUrlFile.js';
 import type { ListJobs } from '../../application/use-cases/ListJobs.js';
@@ -17,6 +18,11 @@ const listQuerySchema = z.object({
 
 const idParamsSchema = z.object({
   id: z.string().min(1),
+});
+
+const batchBodySchema = z.object({
+  ids: z.array(z.string().min(1)).min(1).max(50),
+  action: z.enum(['apply', 'unmark', 'remove']),
 });
 
 const upload = multer({
@@ -37,6 +43,7 @@ export interface JobsRouterDeps {
   deleteJob: DeleteJob;
   markJobApplied: MarkJobApplied;
   unmarkJobPending: UnmarkJobPending;
+  batchJobActions: BatchJobActions;
   importJobsFromUrlFile: ImportJobsFromUrlFile;
 }
 
@@ -85,6 +92,20 @@ export function createJobsRouter(deps: JobsRouterDeps): Router {
           return;
         }
       }
+      next(err);
+    }
+  });
+
+  router.post('/batch', async (req, res, next) => {
+    try {
+      const body = batchBodySchema.parse(req.body);
+      const result = await deps.batchJobActions.execute(body);
+      if (result.action === 'remove') {
+        res.json({ deleted: result.deleted });
+        return;
+      }
+      res.json({ items: result.items.map(toJobDto) });
+    } catch (err) {
       next(err);
     }
   });

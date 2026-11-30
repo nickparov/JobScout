@@ -35,6 +35,7 @@ function migrate(db: Database.Database): void {
     { id: '002_discovery_fields', file: '002_discovery_fields.sql' },
     { id: '003_application_attempts', file: '003_application_attempts.sql' },
     { id: '004_drop_application_attempts', file: '004_drop_application_attempts.sql' },
+    { id: '005_discover_runs', file: '005_discover_runs.sql' },
   ];
 
   for (const migration of migrations) {

@@ -1,10 +1,17 @@
 import type { WorkplaceType } from '../entities/Job.js';
+import type { LocationScope } from './LocationScope.js';
 
 export interface JobSearchCriteria {
   keywords: string[];
   location: string;
 
   workplaceTypes: WorkplaceType[];
+
+  /**
+   * Geography preset for location filters + search guidance.
+   * Ops/CLI may override per run; drives hybrid/remote acceptance rules.
+   */
+  locationScope: LocationScope;
 
   includeNationwideRemote: boolean;
   includePersonalizedMatches: boolean;

@@ -18,14 +18,14 @@ flowchart TD
   Write --> WritingApi["POST /api/writing/generate"]
   Import --> ImportApi["POST /api/jobs/import-urls"]
   Stats --> StatsApi["GET /api/stats/submitted-weekly"]
-  Ops --> RunsApi["POST/GET /api/runs..."]
+  Ops --> RunsApi["POST/GET /api/runs discover + discover-agent"]
 ```
 
 | Route | Page | Purpose |
 | --- | --- | --- |
 | `/` | redirect | Sends to `/jobs` |
-| `/jobs` | JobsPage | PENDING / SUBMITTED list; apply icon, ⋮ Remove/Unmark |
+| `/jobs` | JobsPage | PENDING / SUBMITTED list; apply icon, ⋮ Remove/Unmark; selection mode + batch apply/unmark/delete via `POST /api/jobs/batch` |
 | `/write` | WritePage | Paste JD → welcome message or cover letter |
 | `/import` | ImportPage | Upload JSON URL array |
 | `/stats` | StatsPage | SUBMITTED counts for last 7 local days |
-| `/ops` | OpsPage | Start Discover run; poll progress + log |
+| `/ops` | OpsPage | Deterministic Discover + Agentic Discovery (budgets, workplace types, locationScope, live PENDING/review counters, cancel, persisted agent log) |

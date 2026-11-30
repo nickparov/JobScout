@@ -1,0 +1,56 @@
+{
+  "primarySeniority": "mid",
+  "thresholds": {
+    "STRONG": 85,
+    "GOOD": 60,
+    "WEAK": 40
+  },
+  "weights": {
+    "stack": 0.35,
+    "seniority": 0.25,
+    "roleShape": 0.25,
+    "preferences": 0.15
+  },
+  "preferredStacks": [
+    "TypeScript",
+    "JavaScript",
+    "React",
+    "Node.js",
+    "full-stack",
+    "frontend",
+    "Express",
+    "REST",
+    "SQL"
+  ],
+  "preferredRoleShapes": [
+    "software engineer",
+    "frontend engineer",
+    "full stack engineer",
+    "full-stack engineer",
+    "product engineer",
+    "ui engineer"
+  ],
+  "discouragedRoleShapes": [
+    "mobile only",
+    "ios only",
+    "android only",
+    "qa engineer",
+    "data scientist",
+    "devops only",
+    "sre only",
+    "embedded"
+  ],
+  "seniorityHints": {
+    "junior": ["junior", "entry level", "entry-level", "associate", "intern", "new grad"],
+    "mid": ["mid-level", "mid level", "midlevel", "software engineer ii", "engineer ii", "se ii"],
+    "senior": ["senior", "staff", "principal", "lead", "architect", "engineering manager"]
+  },
+  "disqualifiers": {
+    "explicitNoSponsorshipForcesSkip": true
+  },
+  "notes": [
+    "Primary target is mid-level software/frontend/full-stack roles.",
+    "Senior roles may still score GOOD/STRONG when stack and ownership match.",
+    "Junior/wrong-track roles should land WEAK or NO_FIT."
+  ]
+}

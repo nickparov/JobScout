@@ -58,7 +58,8 @@ function mapModel(row: JobModel): Job {
 
 export class SequelizeJobRepository implements IJobRepository {
   async upsertDiscoveredJob(
-    job: DiscoveredJob
+    job: DiscoveredJob,
+    options?: { preferredStatus?: JobStatus }
   ): Promise<{ job: Job; inserted: boolean }> {
     const existing = await this.findExisting(job);
     const now = new Date().toISOString();
@@ -111,7 +112,7 @@ export class SequelizeJobRepository implements IJobRepository {
       application_url: job.applicationUrl ?? null,
       application_destination: job.applicationDestination ?? null,
       posted_at: job.postedAt?.toISOString() ?? null,
-      status: initialStatus(job),
+      status: options?.preferredStatus ?? initialStatus(job),
       discovered_at: now,
       updated_at: now,
     });

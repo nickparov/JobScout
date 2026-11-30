@@ -16,6 +16,7 @@ const criteria: JobSearchCriteria = {
   keywords: ['Frontend Engineer'],
   location: 'Chicago, IL',
   workplaceTypes: ['REMOTE', 'HYBRID'],
+  locationScope: 'CHICAGO_PLUS_US_REMOTE',
   includeNationwideRemote: true,
   includePersonalizedMatches: true,
   includeKeywordSearch: true,

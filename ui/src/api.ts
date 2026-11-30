@@ -85,6 +85,23 @@ export function unmarkPending(id: string): Promise<JobDto> {
   });
 }
 
+export type BatchJobAction = 'apply' | 'unmark' | 'remove';
+
+export type BatchJobsResult =
+  | { items: JobDto[] }
+  | { deleted: number };
+
+export function batchJobs(
+  ids: string[],
+  action: BatchJobAction
+): Promise<BatchJobsResult> {
+  return request<BatchJobsResult>('/api/jobs/batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids, action }),
+  });
+}
+
 export interface ImportUrlsResult {
   read: number;
   invalid: number;
@@ -106,11 +123,17 @@ export function fetchSubmittedWeekly(): Promise<SubmittedWeeklyStats> {
   return request<SubmittedWeeklyStats>('/api/stats/submitted-weekly');
 }
 
-export type DiscoverRunStatus = 'running' | 'completed' | 'failed';
+export type DiscoverRunStatus =
+  | 'running'
+  | 'cancelling'
+  | 'completed'
+  | 'failed';
+
+export type DiscoverRunType = 'discover' | 'discover-agent';
 
 export interface DiscoverRunSnapshot {
   id: string;
-  type: 'discover';
+  type: DiscoverRunType;
   status: DiscoverRunStatus;
   startedAt: string;
   finishedAt?: string;
@@ -119,10 +142,69 @@ export interface DiscoverRunSnapshot {
     rediscovered: number;
     filteredOut: number;
     duplicates: number;
+    pendingInserted?: number;
+    needsReview?: number;
+    skipped?: number;
+    rejected?: number;
+    webSearches?: number;
+    sourceCalls?: number;
+    pageInspections?: number;
+    fitEvaluations?: number;
+    estimatedCostUsd?: number;
+    wouldInsert?: number;
+    wouldReview?: number;
+    wouldSkip?: number;
   };
   log: string[];
   error?: string;
   resultStatus?: string;
+  dryRun?: boolean;
+  config?: Record<string, unknown>;
+}
+
+export type WorkplaceType = 'REMOTE' | 'HYBRID' | 'ONSITE';
+export type LocationScope =
+  | 'CHICAGO_METRO'
+  | 'CHICAGO_PLUS_US_REMOTE'
+  | 'US_REMOTE_HYBRID';
+
+export interface AgentDiscoverDefaults {
+  targetNewActionableJobs: number;
+  maxAgentSteps: number;
+  maxDurationMs: number;
+  maxWebSearchCalls: number;
+  maxSourceCalls: number;
+  maxPageInspections: number;
+  maxFitEvaluations: number;
+  maxRegistrationBatchSize: number;
+  maxConcurrentReads: number;
+  maxUnproductiveSearches: number;
+  maxEstimatedCostUsd: number;
+  llmConfigured: boolean;
+  dryRun: boolean;
+  objective: string;
+  workplaceTypes: WorkplaceType[];
+  locationScope: LocationScope;
+  includeNationwideRemote: boolean;
+  location: string;
+}
+
+export interface AgentDiscoverStartBody {
+  targetNewActionableJobs?: number;
+  maxAgentSteps?: number;
+  maxDurationMs?: number;
+  maxWebSearchCalls?: number;
+  maxSourceCalls?: number;
+  maxPageInspections?: number;
+  maxFitEvaluations?: number;
+  maxRegistrationBatchSize?: number;
+  maxConcurrentReads?: number;
+  maxUnproductiveSearches?: number;
+  maxEstimatedCostUsd?: number;
+  objective?: string;
+  dryRun?: boolean;
+  workplaceTypes?: WorkplaceType[];
+  locationScope?: LocationScope;
 }
 
 export function startDiscoverRun(limit: number): Promise<{ id: string }> {
@@ -135,6 +217,39 @@ export function startDiscoverRun(limit: number): Promise<{ id: string }> {
 
 export function fetchDiscoverRun(id: string): Promise<DiscoverRunSnapshot> {
   return request<DiscoverRunSnapshot>(`/api/runs/${encodeURIComponent(id)}`);
+}
+
+export function fetchAgentDiscoverDefaults(): Promise<AgentDiscoverDefaults> {
+  return request<AgentDiscoverDefaults>('/api/runs/discover-agent/defaults');
+}
+
+export function startAgentDiscoverRun(
+  body: AgentDiscoverStartBody
+): Promise<{ id: string }> {
+  return request<{ id: string }>('/api/runs/discover-agent', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export function cancelDiscoverRun(id: string): Promise<DiscoverRunSnapshot> {
+  return request<DiscoverRunSnapshot>(
+    `/api/runs/${encodeURIComponent(id)}/cancel`,
+    { method: 'POST' }
+  );
+}
+
+export function fetchActiveDiscoverRun(): Promise<DiscoverRunSnapshot | null> {
+  return fetch(`${API_BASE}/api/runs/active/current`, {
+    headers: { Accept: 'application/json' },
+  }).then(async (res) => {
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      throw new Error(`Request failed (${res.status})`);
+    }
+    return (await res.json()) as DiscoverRunSnapshot;
+  });
 }
 
 export type WritingKind = 'cover_letter' | 'welcome_message';

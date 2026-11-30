@@ -1,5 +1,10 @@
 import type { WorkplaceType } from '../../domain/entities/Job.js';
 import type { JobSearchCriteria } from '../../domain/types/JobSearchCriteria.js';
+import {
+  includeNationwideRemoteForScope,
+  isLocationScope,
+  type LocationScope,
+} from '../../domain/types/LocationScope.js';
 import type { CliArgs } from './parseArgs.js';
 
 const WORKPLACE_VALUES = new Set<WorkplaceType>(['REMOTE', 'HYBRID', 'ONSITE']);
@@ -22,6 +27,12 @@ export function parseWorkplaceTypes(value: string | undefined): WorkplaceType[] 
   return types.length > 0 ? types : undefined;
 }
 
+export function parseLocationScope(value: string | undefined): LocationScope | undefined {
+  if (!value) return undefined;
+  const normalized = value.trim().toUpperCase();
+  return isLocationScope(normalized) ? normalized : undefined;
+}
+
 /** CLI overrides win; omitted flags keep config/env defaults. */
 export function mergeDiscoverCriteria(
   base: JobSearchCriteria,
@@ -31,12 +42,14 @@ export function mergeDiscoverCriteria(
     | 'keywords'
     | 'location'
     | 'workplace'
+    | 'locationScope'
     | 'maxPages'
     | 'nationwideRemote'
   >
 ): JobSearchCriteria {
   const keywords = parseKeywords(args.keywords);
   const workplaceTypes = parseWorkplaceTypes(args.workplace);
+  const locationScope = parseLocationScope(args.locationScope);
   const maxResults =
     args.limit !== undefined && Number.isFinite(args.limit) && args.limit > 0
       ? Math.floor(args.limit)
@@ -46,6 +59,11 @@ export function mergeDiscoverCriteria(
       ? Math.floor(args.maxPages)
       : base.maxPagesPerQuery;
 
+  const derivedNationwide =
+    locationScope != null
+      ? includeNationwideRemoteForScope(locationScope)
+      : undefined;
+
   return {
     ...base,
     ...(keywords ? { keywords } : {}),
@@ -53,10 +71,14 @@ export function mergeDiscoverCriteria(
       ? { location: args.location.trim() }
       : {}),
     ...(workplaceTypes ? { workplaceTypes } : {}),
+    ...(locationScope ? { locationScope } : {}),
     ...(maxResults !== undefined ? { maxResults } : {}),
     ...(maxPagesPerQuery !== undefined ? { maxPagesPerQuery } : {}),
+    // Explicit nationwide flag wins over scope-derived value when both are set.
     ...(args.nationwideRemote !== undefined
       ? { includeNationwideRemote: args.nationwideRemote }
-      : {}),
+      : derivedNationwide !== undefined
+        ? { includeNationwideRemote: derivedNationwide }
+        : {}),
   };
 }

@@ -68,13 +68,15 @@ flowchart LR
 | **Discover** | HTTP adapters → filter → dedupe → SQLite. No MCP. |
 | **Autopilot** | MCP `get_my_matches` / `search_jobs` → `auto_apply_to_job`. Updates job status when applicable. |
 
-Deeper diagrams: [discover flow](docs/mermaid-diagrams/discover-flow.md) · [stored data](docs/mermaid-diagrams/discover-stored-data.md) · [autopilot flow](docs/mermaid-diagrams/autopilot-flow.md) · [UI pages](docs/mermaid-diagrams/ui-pages.md) · [API endpoints](docs/mermaid-diagrams/api-endpoints.md)
+Deeper diagrams: [discover flow](docs/mermaid-diagrams/discover-flow.md) · [agentic discovery](docs/mermaid-diagrams/agentic-discovery-flow.md) · [agentic deps](docs/mermaid-diagrams/agentic-discovery-deps.md) · [stored data](docs/mermaid-diagrams/discover-stored-data.md) · [autopilot flow](docs/mermaid-diagrams/autopilot-flow.md) · [UI pages](docs/mermaid-diagrams/ui-pages.md) · [API endpoints](docs/mermaid-diagrams/api-endpoints.md)
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
 | `npm run discover` | Multi-source discovery |
+| `npm run discover:agent` | Agentic discovery (web search + adapters + fit eval; needs `OPENAI_API_KEY`) |
+| `npm run smoke:web-search` | Live smoke proving OpenAI hosted `web_search` |
 | `npm run discover:stats` / `stats-all` | Company + URL stats |
 | `npm run discover:export*` | Text exports under `docs/exports/` (gitignored) |
 | `npm run jobs:auto-apply` | Simplify Autopilot (`--jobsnum`, `--no-throttle`) |

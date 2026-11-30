@@ -16,9 +16,11 @@ export const jobSearchConfig: JobSearchCriteria = {
 
   location: 'Chicago, IL',
 
-  workplaceTypes: ['REMOTE', 'HYBRID'],
+  workplaceTypes: ['REMOTE', 'HYBRID', 'ONSITE'],
 
-  includeNationwideRemote: true,
+  locationScope: 'CHICAGO_METRO',
+
+  includeNationwideRemote: false,
   includePersonalizedMatches: true,
   includeKeywordSearch: true,
   excludePreviouslyApplied: true,

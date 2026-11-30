@@ -12,6 +12,8 @@
     "auth:simplify": "tsx src/main.ts auth:simplify",
     "mcp:tools": "tsx src/main.ts mcp:tools",
     "discover": "tsx src/main.ts discover",
+    "discover:agent": "tsx src/main.ts discover:agent",
+    "smoke:web-search": "tsx scripts/smoke-web-search.ts",
     "discover:stats": "tsx src/main.ts discover:stats",
     "discover:stats-all": "tsx src/main.ts discover:stats-all",
     "discover:export": "tsx src/main.ts discover:export",

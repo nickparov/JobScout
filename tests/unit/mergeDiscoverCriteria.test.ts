@@ -10,6 +10,7 @@ const base: JobSearchCriteria = {
   keywords: ['Software Engineer'],
   location: 'Chicago, IL',
   workplaceTypes: ['REMOTE', 'HYBRID'],
+  locationScope: 'CHICAGO_PLUS_US_REMOTE',
   includeNationwideRemote: true,
   includePersonalizedMatches: true,
   includeKeywordSearch: true,
@@ -44,6 +45,26 @@ describe('mergeDiscoverCriteria', () => {
     expect(merged.maxResults).toBe(40);
     expect(merged.maxPagesPerQuery).toBe(3);
     expect(merged.includeNationwideRemote).toBe(false);
+  });
+
+  it('derives nationwide remote from locationScope unless nationwide flag set', () => {
+    const fromScope = mergeDiscoverCriteria(base, {
+      locationScope: 'US_REMOTE_HYBRID',
+    });
+    expect(fromScope.locationScope).toBe('US_REMOTE_HYBRID');
+    expect(fromScope.includeNationwideRemote).toBe(true);
+
+    const metro = mergeDiscoverCriteria(base, {
+      locationScope: 'CHICAGO_METRO',
+    });
+    expect(metro.locationScope).toBe('CHICAGO_METRO');
+    expect(metro.includeNationwideRemote).toBe(false);
+
+    const explicit = mergeDiscoverCriteria(base, {
+      locationScope: 'CHICAGO_METRO',
+      nationwideRemote: true,
+    });
+    expect(explicit.includeNationwideRemote).toBe(true);
   });
 });
 

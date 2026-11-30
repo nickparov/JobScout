@@ -15,7 +15,10 @@ function initialStatus(job: DiscoveredJob): JobStatus {
 export class InMemoryJobRepository implements IJobRepository {
   private readonly jobs = new Map<string, Job>();
 
-  async upsertDiscoveredJob(job: DiscoveredJob): Promise<{ job: Job; inserted: boolean }> {
+  async upsertDiscoveredJob(
+    job: DiscoveredJob,
+    options?: { preferredStatus?: JobStatus }
+  ): Promise<{ job: Job; inserted: boolean }> {
     const existing = this.findExisting(job);
     const now = new Date();
 
@@ -57,7 +60,7 @@ export class InMemoryJobRepository implements IJobRepository {
       company: job.company,
       discoveredAt: now,
       updatedAt: now,
-      status: initialStatus(job),
+      status: options?.preferredStatus ?? initialStatus(job),
       ...(job.externalId !== undefined ? { externalId: job.externalId } : {}),
       ...(job.employerRequisitionId !== undefined
         ? { employerRequisitionId: job.employerRequisitionId }

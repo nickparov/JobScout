@@ -10,6 +10,7 @@ services:
     environment:
       API_PORT: "3001"
       SQLITE_PATH: /data/jobs.db
+      COMPANY_BOARDS_PATH: /data/company-boards.json
       CORS_ORIGIN: http://localhost:5173
       CAREER_DESCRIPTION_PATH: ./docs/career-description.txt
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}

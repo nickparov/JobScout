@@ -11,8 +11,10 @@ import type { ILlmTextGenerator } from './application/ports/ILlmTextGenerator.js
 import { JobDeduplicationService } from './application/services/JobDeduplicationService.js';
 import { JobDiscoveryService } from './application/services/JobDiscoveryService.js';
 import { JobFilteringService } from './application/services/JobFilteringService.js';
+import { BatchJobActions } from './application/use-cases/BatchJobActions.js';
 import { DeleteJob } from './application/use-cases/DeleteJob.js';
 import { DiscoverJobs } from './application/use-cases/DiscoverJobs.js';
+import type { DiscoverJobsWithAgent } from './application/use-cases/DiscoverJobsWithAgent.js';
 import { GenerateCoverLetter } from './application/use-cases/GenerateCoverLetter.js';
 import { GenerateWelcomeShortMessage } from './application/use-cases/GenerateWelcomeShortMessage.js';
 import { GetSubmittedWeeklyStats } from './application/use-cases/GetSubmittedWeeklyStats.js';
@@ -21,6 +23,7 @@ import { ListJobs } from './application/use-cases/ListJobs.js';
 import { MarkJobApplied } from './application/use-cases/MarkJobApplied.js';
 import { UnmarkJobPending } from './application/use-cases/UnmarkJobPending.js';
 import { loadCareerProfile } from './infrastructure/career/loadCareerProfile.js';
+import { createAgentDiscoveryStack } from './infrastructure/agents/job-discovery/createAgentDiscoveryStack.js';
 import { JsonCompanyBoardRegistry } from './infrastructure/discovery/CompanyBoardRegistry.js';
 import { GreenhouseDiscoveryAdapter } from './infrastructure/discovery/greenhouse/GreenhouseDiscoveryAdapter.js';
 import { LeverDiscoveryAdapter } from './infrastructure/discovery/lever/LeverDiscoveryAdapter.js';
@@ -47,26 +50,23 @@ export interface ApiContext {
   deleteJob: DeleteJob;
   markJobApplied: MarkJobApplied;
   unmarkJobPending: UnmarkJobPending;
+  batchJobActions: BatchJobActions;
   importJobsFromUrlFile: ImportJobsFromUrlFile;
   getSubmittedWeeklyStats: GetSubmittedWeeklyStats;
   discoverJobs: DiscoverJobs;
+  discoverJobsWithAgent: DiscoverJobsWithAgent | null;
   discoverRuns: DiscoverRunRegistry;
   generateCoverLetter: GenerateCoverLetter | null;
   generateWelcomeShortMessage: GenerateWelcomeShortMessage | null;
   app: Express;
 }
 
-/** Apply better-sqlite3-owned migrations, then open Sequelize on the same file. */
-function ensureSchema(sqlitePath: string): void {
-  const db = openDatabase(sqlitePath);
-  db.close();
-}
-
 export async function createApiApp(
   envOverrides: Record<string, string | undefined> = {}
 ): Promise<ApiContext> {
   const env = loadEnvironment(envOverrides);
-  ensureSchema(env.SQLITE_PATH);
+  // better-sqlite3 owns migrations + discover_runs log persistence; Sequelize uses the same file.
+  const sqliteDb = openDatabase(env.SQLITE_PATH);
   const sequelize = await openSequelize(env.SQLITE_PATH);
   const repository = new SequelizeJobRepository();
 
@@ -77,7 +77,19 @@ export async function createApiApp(
     mcpMaxDelayMs: env.MCP_MAX_DELAY_MS,
   };
 
-  const registry = new JsonCompanyBoardRegistry(resolve(env.COMPANY_BOARDS_PATH));
+  const boardsPath = resolve(env.COMPANY_BOARDS_PATH);
+  const registry = new JsonCompanyBoardRegistry(boardsPath);
+  const activeBoards = registry.listAll().filter((b) => b.active);
+  const boardsByAts = new Map<string, number>();
+  for (const board of activeBoards) {
+    boardsByAts.set(board.atsType, (boardsByAts.get(board.atsType) ?? 0) + 1);
+  }
+  console.log(
+    `Company boards: path=${boardsPath} active=${activeBoards.length}` +
+      (activeBoards.length === 0
+        ? ' (adapters will return 0 candidates — check COMPANY_BOARDS_PATH)'
+        : ` byAts=${[...boardsByAts.entries()].map(([k, v]) => `${k}:${v}`).join(',')}`)
+  );
   const httpTimeout = env.DISCOVERY_HTTP_TIMEOUT_MS;
   const discoveryAdapters: IJobDiscoveryAdapter[] = [
     new GreenhouseDiscoveryAdapter(registry, { timeoutMs: httpTimeout }),
@@ -103,16 +115,18 @@ export async function createApiApp(
   const deleteJob = new DeleteJob(repository);
   const markJobApplied = new MarkJobApplied(repository);
   const unmarkJobPending = new UnmarkJobPending(repository);
+  const batchJobActions = new BatchJobActions(repository);
   const importJobsFromUrlFile = new ImportJobsFromUrlFile(repository);
   const getSubmittedWeeklyStats = new GetSubmittedWeeklyStats(repository);
   const discoverJobs = new DiscoverJobs(discoveryService);
-  const discoverRuns = new DiscoverRunRegistry();
+  const discoverRuns = new DiscoverRunRegistry(sqliteDb);
 
   const careerProfile = loadCareerProfile(resolve(env.CAREER_DESCRIPTION_PATH));
   const llmConfigured = Boolean(env.OPENAI_API_KEY);
   let llm: ILlmTextGenerator | null = null;
   let generateCoverLetter: GenerateCoverLetter | null = null;
   let generateWelcomeShortMessage: GenerateWelcomeShortMessage | null = null;
+  let discoverJobsWithAgent: DiscoverJobsWithAgent | null = null;
 
   if (env.OPENAI_API_KEY) {
     llm = new VercelAiOpenAiAdapter({
@@ -124,6 +138,13 @@ export async function createApiApp(
       llm,
       careerProfile
     );
+    discoverJobsWithAgent = createAgentDiscoveryStack({
+      apiKey: env.OPENAI_API_KEY,
+      model: env.OPENAI_MODEL,
+      adapters: discoveryAdapters,
+      repository,
+      httpTimeoutMs: httpTimeout,
+    });
   }
 
   const app = createHttpApp({
@@ -132,10 +153,13 @@ export async function createApiApp(
     deleteJob,
     markJobApplied,
     unmarkJobPending,
+    batchJobActions,
     importJobsFromUrlFile,
     getSubmittedWeeklyStats,
     discoverRuns,
     discoverJobs,
+    discoverJobsWithAgent,
+    careerProfile,
     baseCriteria: criteria,
     adapterConcurrency: env.DISCOVERY_ADAPTER_CONCURRENCY,
     generateCoverLetter,
@@ -151,9 +175,11 @@ export async function createApiApp(
     deleteJob,
     markJobApplied,
     unmarkJobPending,
+    batchJobActions,
     importJobsFromUrlFile,
     getSubmittedWeeklyStats,
     discoverJobs,
+    discoverJobsWithAgent,
     discoverRuns,
     generateCoverLetter,
     generateWelcomeShortMessage,

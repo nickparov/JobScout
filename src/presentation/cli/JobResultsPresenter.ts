@@ -20,6 +20,7 @@ export class JobResultsPresenter {
     }
     console.log(`  Location:             ${criteria.location}`);
     console.log(`  Workplace types:      ${criteria.workplaceTypes.join(', ')}`);
+    console.log(`  Location scope:       ${criteria.locationScope}`);
     console.log(
       `  Nationwide remote:    ${criteria.includeNationwideRemote ? 'yes' : 'no'}`
     );

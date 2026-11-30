@@ -7,7 +7,10 @@ import { JobsPage } from './pages/jobs/JobsPage';
 import { OpsPage } from './pages/ops/OpsPage';
 import { StatsPage } from './pages/stats/StatsPage';
 import { WritePage } from './pages/write/WritePage';
+import { initTheme } from './theme';
 import './styles.css';
+
+initTheme();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element not found');

@@ -39,7 +39,7 @@ const envSchema = z.object({
       typeof value === 'string' && value.trim() === '' ? undefined : value,
     z.string().min(1).optional()
   ),
-  OPENAI_MODEL: z.string().min(1).default('gpt-4o-mini'),
+  OPENAI_MODEL: z.string().min(1).default('gpt-5-mini'),
   CAREER_DESCRIPTION_PATH: z.string().default('./docs/career-description.txt'),
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])

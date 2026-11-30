@@ -47,6 +47,7 @@ const baseCriteria: JobSearchCriteria = {
   keywords: ['Senior Frontend Engineer', 'Software Engineer'],
   location: 'Chicago, IL',
   workplaceTypes: ['REMOTE', 'HYBRID'],
+  locationScope: 'CHICAGO_PLUS_US_REMOTE',
   includeNationwideRemote: true,
   includePersonalizedMatches: true,
   includeKeywordSearch: true,

@@ -40,6 +40,7 @@ export function createHttpApp(options: CreateHttpAppOptions): Express {
       deleteJob: options.deleteJob,
       markJobApplied: options.markJobApplied,
       unmarkJobPending: options.unmarkJobPending,
+      batchJobActions: options.batchJobActions,
       importJobsFromUrlFile: options.importJobsFromUrlFile,
     })
   );
@@ -56,8 +57,11 @@ export function createHttpApp(options: CreateHttpAppOptions): Express {
     createRunsRouter({
       discoverRuns: options.discoverRuns,
       discoverJobs: options.discoverJobs,
+      discoverJobsWithAgent: options.discoverJobsWithAgent,
+      careerProfile: options.careerProfile,
       baseCriteria: options.baseCriteria,
       adapterConcurrency: options.adapterConcurrency,
+      llmConfigured: options.llmConfigured,
     })
   );
 

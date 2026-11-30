@@ -76,7 +76,10 @@ function mapRow(row: JobRow): Job {
 export class SQLiteJobRepository implements IJobRepository {
   constructor(private readonly db: Database.Database) {}
 
-  async upsertDiscoveredJob(job: DiscoveredJob): Promise<{ job: Job; inserted: boolean }> {
+  async upsertDiscoveredJob(
+    job: DiscoveredJob,
+    options?: { preferredStatus?: JobStatus }
+  ): Promise<{ job: Job; inserted: boolean }> {
     const existing = this.findExisting(job);
     const now = new Date().toISOString();
 
@@ -157,7 +160,7 @@ export class SQLiteJobRepository implements IJobRepository {
         application_url: job.applicationUrl ?? null,
         application_destination: job.applicationDestination ?? null,
         posted_at: job.postedAt?.toISOString() ?? null,
-        status: initialStatus(job),
+        status: options?.preferredStatus ?? initialStatus(job),
         discovered_at: now,
         updated_at: now,
       });

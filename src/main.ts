@@ -162,6 +162,56 @@ async function main(): Promise<void> {
         break;
       }
 
+      case 'discover:agent': {
+        if (!app.discoverJobsWithAgent) {
+          console.error(
+            'Agent discovery requires OPENAI_API_KEY in the environment.'
+          );
+          process.exitCode = 1;
+          break;
+        }
+        const criteria = mergeDiscoverCriteria(app.criteria, args);
+        const target =
+          args.target !== undefined && Number.isFinite(args.target) && args.target > 0
+            ? Math.floor(args.target)
+            : undefined;
+        console.log('Agentic job discovery');
+        console.log(
+          `dryRun=${args.dryRun} target=${target ?? '(config default)'} adapters=${app.discoveryAdapters.length}`
+        );
+        const result = await app.discoverJobsWithAgent.execute({
+          criteria,
+          careerProfile: app.careerProfile,
+          dryRun: args.dryRun,
+          signal: ac.signal,
+          hasAdapters: app.discoveryAdapters.length > 0,
+          ...(args.prompt ? { objective: args.prompt } : {}),
+          config: {
+            ...(target !== undefined ? { targetNewActionableJobs: target } : {}),
+            ...(args.maxMinutes !== undefined && Number.isFinite(args.maxMinutes)
+              ? { maxDurationMs: Math.floor(args.maxMinutes) * 60_000 }
+              : {}),
+            ...(args.maxCostUsd !== undefined && Number.isFinite(args.maxCostUsd)
+              ? { maxEstimatedCostUsd: args.maxCostUsd }
+              : {}),
+          },
+          onLog: (line) => console.log(line),
+        });
+        console.log('\n--- Agent summary ---');
+        console.log(`stopReason: ${result.stopReason}`);
+        console.log(`steps: ${result.steps}`);
+        console.log(`elapsedMs: ${result.elapsedMs}`);
+        console.log(`webCoverageIncomplete: ${result.webCoverageIncomplete}`);
+        console.log(JSON.stringify(result.counters, null, 2));
+        if (
+          result.stopReason === 'FAILED' ||
+          result.stopReason === 'PARTIAL_FAILURE'
+        ) {
+          process.exitCode = 1;
+        }
+        break;
+      }
+
       case 'discover:stats': {
         const all = await app.repository.listAll();
         printDiscoverStats(all, 'today');

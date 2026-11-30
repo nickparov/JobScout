@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { BrandIcon } from './components/BrandIcon';
+import { ThemeToggle } from './components/ThemeToggle';
 
 const NAV = [
   { to: '/jobs', label: 'Jobs' },
@@ -32,6 +33,7 @@ export function App() {
             </nav>
           </div>
         </div>
+        <ThemeToggle />
       </header>
 
       <Outlet />
