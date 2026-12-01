@@ -29,9 +29,6 @@ import { JobicyDiscoveryAdapter } from './infrastructure/discovery/jobicy/Jobicy
 import { WorkdayDiscoveryAdapter } from './infrastructure/discovery/workday/WorkdayDiscoveryAdapter.js';
 import { WorkableDiscoveryAdapter } from './infrastructure/discovery/workable/WorkableDiscoveryAdapter.js';
 import { RipplingDiscoveryAdapter } from './infrastructure/discovery/rippling/RipplingDiscoveryAdapter.js';
-import { loadCareerProfile } from './infrastructure/career/loadCareerProfile.js';
-import { createAgentDiscoveryStack } from './infrastructure/agents/job-discovery/createAgentDiscoveryStack.js';
-import type { DiscoverJobsWithAgent } from './application/use-cases/DiscoverJobsWithAgent.js';
 
 export interface AppContext {
   env: Environment;
@@ -42,8 +39,6 @@ export interface AppContext {
   autoApplyAdapter: SimplifyAutoApplyAdapter;
   repository: IJobRepository;
   discoverJobs: DiscoverJobs;
-  discoverJobsWithAgent: DiscoverJobsWithAgent | null;
-  careerProfile: string;
   discoveryService: JobDiscoveryService;
   discoveryAdapters: IJobDiscoveryAdapter[];
   autoApplySimplifyJobs: AutoApplySimplifyJobs;
@@ -112,18 +107,6 @@ export function createApp(envOverrides: Record<string, string | undefined> = {})
   const discoverJobs = new DiscoverJobs(discoveryService);
   const autoApplySimplifyJobs = new AutoApplySimplifyJobs(autoApplyAdapter, repository);
   const importJobsFromUrlFile = new ImportJobsFromUrlFile(repository);
-  const careerProfile = loadCareerProfile(resolve(env.CAREER_DESCRIPTION_PATH));
-
-  const discoverJobsWithAgent =
-    env.OPENAI_API_KEY
-      ? createAgentDiscoveryStack({
-          apiKey: env.OPENAI_API_KEY,
-          model: env.OPENAI_MODEL,
-          adapters: discoveryAdapters,
-          repository,
-          httpTimeoutMs: httpTimeout,
-        })
-      : null;
 
   return {
     env,
@@ -134,8 +117,6 @@ export function createApp(envOverrides: Record<string, string | undefined> = {})
     autoApplyAdapter,
     repository,
     discoverJobs,
-    discoverJobsWithAgent,
-    careerProfile,
     discoveryService,
     discoveryAdapters,
     autoApplySimplifyJobs,

@@ -3,7 +3,7 @@ import type Database from 'better-sqlite3';
 
 export type RunStatus = 'running' | 'cancelling' | 'completed' | 'failed';
 
-export type DiscoverRunType = 'discover' | 'discover-agent';
+export type DiscoverRunType = 'discover';
 
 export interface DiscoverRunCounters {
   inserted: number;
@@ -131,10 +131,7 @@ export class DiscoverRunRegistry {
     this.activeId = id;
     this.logBuffers.set(id, []);
     this.insertDbRow(run);
-    this.append(
-      id,
-      type === 'discover-agent' ? 'Agent discovery started' : 'Discover started'
-    );
+    this.append(id, 'Discover started');
     return this.get(id)!;
   }
 

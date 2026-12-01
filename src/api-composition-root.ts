@@ -14,17 +14,17 @@ import { JobFilteringService } from './application/services/JobFilteringService.
 import { BatchJobActions } from './application/use-cases/BatchJobActions.js';
 import { DeleteJob } from './application/use-cases/DeleteJob.js';
 import { DiscoverJobs } from './application/use-cases/DiscoverJobs.js';
-import type { DiscoverJobsWithAgent } from './application/use-cases/DiscoverJobsWithAgent.js';
 import { GenerateCoverLetter } from './application/use-cases/GenerateCoverLetter.js';
 import { GenerateWelcomeShortMessage } from './application/use-cases/GenerateWelcomeShortMessage.js';
+import { AddExternalSubmissions } from './application/use-cases/AddExternalSubmissions.js';
 import { GetSubmittedWeeklyStats } from './application/use-cases/GetSubmittedWeeklyStats.js';
 import { ImportJobsFromUrlFile } from './application/use-cases/ImportJobsFromUrlFile.js';
 import { ListJobs } from './application/use-cases/ListJobs.js';
 import { MarkJobApplied } from './application/use-cases/MarkJobApplied.js';
 import { UnmarkJobPending } from './application/use-cases/UnmarkJobPending.js';
 import { loadCareerProfile } from './infrastructure/career/loadCareerProfile.js';
-import { createAgentDiscoveryStack } from './infrastructure/agents/job-discovery/createAgentDiscoveryStack.js';
 import { JsonCompanyBoardRegistry } from './infrastructure/discovery/CompanyBoardRegistry.js';
+import { SqliteExternalSubmissionStatsStore } from './infrastructure/persistence/sqlite/SqliteExternalSubmissionStatsStore.js';
 import { GreenhouseDiscoveryAdapter } from './infrastructure/discovery/greenhouse/GreenhouseDiscoveryAdapter.js';
 import { LeverDiscoveryAdapter } from './infrastructure/discovery/lever/LeverDiscoveryAdapter.js';
 import { AshbyDiscoveryAdapter } from './infrastructure/discovery/ashby/AshbyDiscoveryAdapter.js';
@@ -53,8 +53,8 @@ export interface ApiContext {
   batchJobActions: BatchJobActions;
   importJobsFromUrlFile: ImportJobsFromUrlFile;
   getSubmittedWeeklyStats: GetSubmittedWeeklyStats;
+  addExternalSubmissions: AddExternalSubmissions;
   discoverJobs: DiscoverJobs;
-  discoverJobsWithAgent: DiscoverJobsWithAgent | null;
   discoverRuns: DiscoverRunRegistry;
   generateCoverLetter: GenerateCoverLetter | null;
   generateWelcomeShortMessage: GenerateWelcomeShortMessage | null;
@@ -117,7 +117,16 @@ export async function createApiApp(
   const unmarkJobPending = new UnmarkJobPending(repository);
   const batchJobActions = new BatchJobActions(repository);
   const importJobsFromUrlFile = new ImportJobsFromUrlFile(repository);
-  const getSubmittedWeeklyStats = new GetSubmittedWeeklyStats(repository);
+  const externalSubmissionStore = new SqliteExternalSubmissionStatsStore(
+    sqliteDb
+  );
+  const getSubmittedWeeklyStats = new GetSubmittedWeeklyStats(
+    repository,
+    externalSubmissionStore
+  );
+  const addExternalSubmissions = new AddExternalSubmissions(
+    externalSubmissionStore
+  );
   const discoverJobs = new DiscoverJobs(discoveryService);
   const discoverRuns = new DiscoverRunRegistry(sqliteDb);
 
@@ -126,7 +135,6 @@ export async function createApiApp(
   let llm: ILlmTextGenerator | null = null;
   let generateCoverLetter: GenerateCoverLetter | null = null;
   let generateWelcomeShortMessage: GenerateWelcomeShortMessage | null = null;
-  let discoverJobsWithAgent: DiscoverJobsWithAgent | null = null;
 
   if (env.OPENAI_API_KEY) {
     llm = new VercelAiOpenAiAdapter({
@@ -138,13 +146,6 @@ export async function createApiApp(
       llm,
       careerProfile
     );
-    discoverJobsWithAgent = createAgentDiscoveryStack({
-      apiKey: env.OPENAI_API_KEY,
-      model: env.OPENAI_MODEL,
-      adapters: discoveryAdapters,
-      repository,
-      httpTimeoutMs: httpTimeout,
-    });
   }
 
   const app = createHttpApp({
@@ -156,10 +157,9 @@ export async function createApiApp(
     batchJobActions,
     importJobsFromUrlFile,
     getSubmittedWeeklyStats,
+    addExternalSubmissions,
     discoverRuns,
     discoverJobs,
-    discoverJobsWithAgent,
-    careerProfile,
     baseCriteria: criteria,
     adapterConcurrency: env.DISCOVERY_ADAPTER_CONCURRENCY,
     generateCoverLetter,
@@ -178,8 +178,8 @@ export async function createApiApp(
     batchJobActions,
     importJobsFromUrlFile,
     getSubmittedWeeklyStats,
+    addExternalSubmissions,
     discoverJobs,
-    discoverJobsWithAgent,
     discoverRuns,
     generateCoverLetter,
     generateWelcomeShortMessage,

@@ -123,13 +123,29 @@ export function fetchSubmittedWeekly(): Promise<SubmittedWeeklyStats> {
   return request<SubmittedWeeklyStats>('/api/stats/submitted-weekly');
 }
 
+export interface ExternalSubmissionsResult {
+  day: string;
+  count: number;
+}
+
+/** Add outside-app submissions to today's external day counter. */
+export function addExternalSubmissions(
+  count: number
+): Promise<ExternalSubmissionsResult> {
+  return request<ExternalSubmissionsResult>('/api/stats/external-submissions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ count }),
+  });
+}
+
 export type DiscoverRunStatus =
   | 'running'
   | 'cancelling'
   | 'completed'
   | 'failed';
 
-export type DiscoverRunType = 'discover' | 'discover-agent';
+export type DiscoverRunType = 'discover';
 
 export interface DiscoverRunSnapshot {
   id: string;
@@ -142,69 +158,12 @@ export interface DiscoverRunSnapshot {
     rediscovered: number;
     filteredOut: number;
     duplicates: number;
-    pendingInserted?: number;
-    needsReview?: number;
-    skipped?: number;
-    rejected?: number;
-    webSearches?: number;
-    sourceCalls?: number;
-    pageInspections?: number;
-    fitEvaluations?: number;
-    estimatedCostUsd?: number;
-    wouldInsert?: number;
-    wouldReview?: number;
-    wouldSkip?: number;
   };
   log: string[];
   error?: string;
   resultStatus?: string;
   dryRun?: boolean;
   config?: Record<string, unknown>;
-}
-
-export type WorkplaceType = 'REMOTE' | 'HYBRID' | 'ONSITE';
-export type LocationScope =
-  | 'CHICAGO_METRO'
-  | 'CHICAGO_PLUS_US_REMOTE'
-  | 'US_REMOTE_HYBRID';
-
-export interface AgentDiscoverDefaults {
-  targetNewActionableJobs: number;
-  maxAgentSteps: number;
-  maxDurationMs: number;
-  maxWebSearchCalls: number;
-  maxSourceCalls: number;
-  maxPageInspections: number;
-  maxFitEvaluations: number;
-  maxRegistrationBatchSize: number;
-  maxConcurrentReads: number;
-  maxUnproductiveSearches: number;
-  maxEstimatedCostUsd: number;
-  llmConfigured: boolean;
-  dryRun: boolean;
-  objective: string;
-  workplaceTypes: WorkplaceType[];
-  locationScope: LocationScope;
-  includeNationwideRemote: boolean;
-  location: string;
-}
-
-export interface AgentDiscoverStartBody {
-  targetNewActionableJobs?: number;
-  maxAgentSteps?: number;
-  maxDurationMs?: number;
-  maxWebSearchCalls?: number;
-  maxSourceCalls?: number;
-  maxPageInspections?: number;
-  maxFitEvaluations?: number;
-  maxRegistrationBatchSize?: number;
-  maxConcurrentReads?: number;
-  maxUnproductiveSearches?: number;
-  maxEstimatedCostUsd?: number;
-  objective?: string;
-  dryRun?: boolean;
-  workplaceTypes?: WorkplaceType[];
-  locationScope?: LocationScope;
 }
 
 export function startDiscoverRun(limit: number): Promise<{ id: string }> {
@@ -217,20 +176,6 @@ export function startDiscoverRun(limit: number): Promise<{ id: string }> {
 
 export function fetchDiscoverRun(id: string): Promise<DiscoverRunSnapshot> {
   return request<DiscoverRunSnapshot>(`/api/runs/${encodeURIComponent(id)}`);
-}
-
-export function fetchAgentDiscoverDefaults(): Promise<AgentDiscoverDefaults> {
-  return request<AgentDiscoverDefaults>('/api/runs/discover-agent/defaults');
-}
-
-export function startAgentDiscoverRun(
-  body: AgentDiscoverStartBody
-): Promise<{ id: string }> {
-  return request<{ id: string }>('/api/runs/discover-agent', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
 }
 
 export function cancelDiscoverRun(id: string): Promise<DiscoverRunSnapshot> {

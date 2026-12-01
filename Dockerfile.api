@@ -15,7 +15,6 @@ RUN npm ci \
 COPY tsconfig.json ./
 COPY src ./src
 COPY docs ./docs
-COPY config ./config
 
 ENV NODE_ENV=production
 ENV API_PORT=3001

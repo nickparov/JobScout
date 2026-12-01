@@ -17,12 +17,6 @@ export interface CliArgs {
   url?: string;
   /** Path to JSON URL-array file for jobs:import-urls. */
   file?: string;
-  /** Agent discovery: target actionable PENDING jobs. */
-  target?: number;
-  maxMinutes?: number;
-  maxCostUsd?: number;
-  prompt?: string;
-  dryRun: boolean;
   noThrottle: boolean;
   persist: boolean;
   force: boolean;
@@ -46,7 +40,6 @@ export function parseArgs(argv: string[]): CliArgs {
   const [, , command = 'help', ...rest] = argv;
   const args: CliArgs = {
     command,
-    dryRun: false,
     noThrottle: false,
     persist: true,
     force: false,
@@ -63,32 +56,6 @@ export function parseArgs(argv: string[]): CliArgs {
       args.force = true;
     } else if (token === '--no-persist') {
       args.persist = false;
-    } else if (token === '--dry-run') {
-      args.dryRun = true;
-    } else if (token === '--target') {
-      const value = rest[i + 1];
-      i += 1;
-      args.target = Number(value);
-    } else if (token?.startsWith('--target=')) {
-      args.target = Number(token.split('=')[1]);
-    } else if (token === '--max-minutes') {
-      const value = rest[i + 1];
-      i += 1;
-      args.maxMinutes = Number(value);
-    } else if (token?.startsWith('--max-minutes=')) {
-      args.maxMinutes = Number(token.split('=')[1]);
-    } else if (token === '--max-cost-usd') {
-      const value = rest[i + 1];
-      i += 1;
-      args.maxCostUsd = Number(value);
-    } else if (token?.startsWith('--max-cost-usd=')) {
-      args.maxCostUsd = Number(token.split('=')[1]);
-    } else if (token === '--prompt') {
-      const value = rest[i + 1];
-      i += 1;
-      if (value !== undefined) args.prompt = value;
-    } else if (token?.startsWith('--prompt=')) {
-      args.prompt = token.slice('--prompt='.length);
     } else if (token === '--nationwide-remote') {
       args.nationwideRemote = true;
     } else if (token === '--no-nationwide-remote') {
@@ -179,7 +146,6 @@ Usage:
   npm run auth:simplify -- [--force]
   npm run mcp:tools
   npm run discover -- [options]
-  npm run discover:agent -- [--target N] [--max-minutes N] [--max-cost-usd N] [--prompt "..."] [--dry-run]
   npm run discover:stats
   npm run discover:stats-all
   npm run discover:export
@@ -216,20 +182,11 @@ Other flags:
 
 Notes:
   discover                 → multi-source ATS/search adapters (no MCP); newest-first per source
-  discover:agent           → tool-calling agent (web search + adapters + fit eval); requires OPENAI_API_KEY
   discover:stats / export  → company + apply URL + applied yes/no (today / all)
   discover:export-unsubmitted → today only, exclude SUBMITTED
   jobs:stats / jobs:export → JSON/count helpers (unchanged)
   jobs:auto-apply          → Simplify Autopilot only (MCP)
   jobs:import-urls         → import JSON URL list into SQLite (EXTERNAL / PENDING)
-
-Agent flags:
-  --target N               Actionable PENDING inserts to aim for (default 100)
-  --max-minutes N          Wall-clock budget (default 10)
-  --max-cost-usd N         Estimated local cost ceiling (default 3)
-  --prompt "..."           Optional objective (cannot override hard filters)
-  --dry-run                Real search/fit; no job DB writes (still incurs API cost)
-
 
 jobs:auto-apply exits:
   0   target_reached | feed_exhausted | credits_exhausted | safety_limit | pagination_loop

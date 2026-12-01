@@ -36,6 +36,7 @@ function migrate(db: Database.Database): void {
     { id: '003_application_attempts', file: '003_application_attempts.sql' },
     { id: '004_drop_application_attempts', file: '004_drop_application_attempts.sql' },
     { id: '005_discover_runs', file: '005_discover_runs.sql' },
+    { id: '006_external_submission_days', file: '006_external_submission_days.sql' },
   ];
 
   for (const migration of migrations) {

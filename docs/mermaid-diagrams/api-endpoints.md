@@ -17,11 +17,10 @@ flowchart TD
 
   App --> StatsR["/api/stats"]
   StatsR --> Weekly["GET /submitted-weekly"]
+  StatsR --> ExternalSubs["POST /external-submissions"]
 
   App --> RunsR["/api/runs"]
   RunsR --> StartDiscover["POST /discover"]
-  RunsR --> AgentDefaults["GET /discover-agent/defaults"]
-  RunsR --> StartAgent["POST /discover-agent"]
   RunsR --> ActiveRun["GET /active/current"]
   RunsR --> CancelRun["POST /:id/cancel"]
   RunsR --> GetRun["GET /:id"]
@@ -39,10 +38,9 @@ flowchart TD
 | `DELETE` | `/api/jobs/:id` | Delete job |
 | `POST` | `/api/jobs/:id/apply` | Mark SUBMITTED |
 | `POST` | `/api/jobs/:id/unmark` | Back to PENDING |
-| `GET` | `/api/stats/submitted-weekly` | Last 7 local days SUBMITTED counts |
+| `GET` | `/api/stats/submitted-weekly` | Last 7 local days SUBMITTED + external counts |
+| `POST` | `/api/stats/external-submissions` | Add outside-app submissions to today's counter (`{ count }`) |
 | `POST` | `/api/runs/discover` | Start async Discover run |
-| `GET` | `/api/runs/discover-agent/defaults` | Shared agent budget defaults |
-| `POST` | `/api/runs/discover-agent` | Start async agentic discovery (requires OpenAI) |
 | `GET` | `/api/runs/active/current` | Active run snapshot if any |
 | `POST` | `/api/runs/:id/cancel` | Cancel active run |
 | `GET` | `/api/runs/:id` | Poll run snapshot |

@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchSubmittedWeekly, type SubmittedWeeklyStats } from '../../api';
+import {
+  addExternalSubmissions,
+  fetchSubmittedWeekly,
+  type SubmittedWeeklyStats,
+} from '../../api';
 
 export function StatsPage() {
   const [data, setData] = useState<SubmittedWeeklyStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [externalCount, setExternalCount] = useState(1);
+  const [updating, setUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -22,6 +29,22 @@ export function StatsPage() {
     void load();
   }, [load]);
 
+  async function handleAddExternal() {
+    setUpdating(true);
+    setUpdateError(null);
+    try {
+      await addExternalSubmissions(externalCount);
+      setExternalCount(1);
+      await load();
+    } catch (err) {
+      setUpdateError(
+        err instanceof Error ? err.message : 'Failed to update submissions'
+      );
+    } finally {
+      setUpdating(false);
+    }
+  }
+
   const max = data
     ? Math.max(1, ...data.days.map((d) => d.count))
     : 1;
@@ -37,8 +60,42 @@ export function StatsPage() {
       </div>
       <p className="import-help">
         Count of jobs marked <strong>SUBMITTED</strong> by day (using last status update
-        time). Last 7 local calendar days.
+        time), plus applications you logged as submitted outside JobScout. Last 7 local
+        calendar days.
       </p>
+
+      <form
+        className="stats-external-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleAddExternal();
+        }}
+      >
+        <label className="ops-label" htmlFor="external-submissions">
+          Applications submitted outside the app (adds to today)
+        </label>
+        <div className="stats-external-row">
+          <input
+            id="external-submissions"
+            type="number"
+            min={1}
+            max={500}
+            value={externalCount}
+            disabled={updating}
+            onChange={(e) =>
+              setExternalCount(Math.max(1, Number(e.target.value) || 1))
+            }
+          />
+          <button
+            type="submit"
+            className="primary"
+            disabled={updating || externalCount < 1}
+          >
+            {updating ? 'Updating…' : 'Update'}
+          </button>
+        </div>
+        {updateError ? <div className="error">{updateError}</div> : null}
+      </form>
 
       {error ? <div className="error">{error}</div> : null}
       {loading && !data ? <p className="muted">Loading…</p> : null}

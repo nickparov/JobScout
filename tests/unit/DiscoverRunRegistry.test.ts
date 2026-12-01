@@ -28,11 +28,10 @@ describe('DiscoverRunRegistry', () => {
     expect(registry.hasActive()).toBe(false);
   });
 
-  it('supports agent runs, cancel, and shared active lock', () => {
+  it('supports cancel and shared active lock', () => {
     const registry = new DiscoverRunRegistry();
-    const run = registry.start('discover-agent', { dryRun: true });
-    expect(run.type).toBe('discover-agent');
-    expect(run.dryRun).toBe(true);
+    const run = registry.start('discover');
+    expect(run.type).toBe('discover');
     expect(registry.getAbortSignal(run.id)?.aborted).toBe(false);
 
     expect(() => registry.start('discover')).toThrow(/already in progress/);
@@ -47,8 +46,6 @@ describe('DiscoverRunRegistry', () => {
       filteredOut: 0,
       duplicates: 0,
       runStatus: 'CANCELLED',
-      pendingInserted: 0,
-      skipped: 1,
     });
     expect(registry.hasActive()).toBe(false);
   });
@@ -79,7 +76,7 @@ describe('DiscoverRunRegistry SQLite persistence', () => {
     }
     const registry = new DiscoverRunRegistry(db);
 
-    const run = registry.start('discover-agent');
+    const run = registry.start('discover');
     for (let i = 0; i < 100; i += 1) {
       registry.append(run.id, `line-${i}`);
     }
@@ -94,14 +91,14 @@ describe('DiscoverRunRegistry SQLite persistence', () => {
       rediscovered: 0,
       filteredOut: 0,
       duplicates: 0,
-      runStatus: 'SEARCH_EXHAUSTED',
+      runStatus: 'COMPLETED_TARGET_MET',
     });
 
     // Simulate restart: new registry with same DB, empty memory.
     const cold = new DiscoverRunRegistry(db);
     const loaded = cold.get(run.id)!;
     expect(loaded.status).toBe('completed');
-    expect(loaded.resultStatus).toBe('SEARCH_EXHAUSTED');
+    expect(loaded.resultStatus).toBe('COMPLETED_TARGET_MET');
     expect(loaded.log.some((l) => l.includes('line-0'))).toBe(true);
     expect(loaded.log.some((l) => l.includes('Finished'))).toBe(true);
 

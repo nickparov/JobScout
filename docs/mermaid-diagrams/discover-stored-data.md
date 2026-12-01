@@ -54,6 +54,10 @@ flowchart LR
   end
 ```
 
+## Related: external submission days
+
+Stats also reads `external_submission_days` (migration `006`): one row per local calendar `day` (`YYYY-MM-DD`) with an integer `count` of applications logged as submitted outside JobScout. Weekly Stats merges these counts with in-app `SUBMITTED` jobs.
+
 ## Notes
 
 - Default file: `SQLITE_PATH` → `./data/jobs.db`
