@@ -7,10 +7,10 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-# Prebuilt sqlite3/better-sqlite3 binaries often need newer glibc than bookworm;
+# Prebuilt sqlite3 binaries often need newer glibc than bookworm;
 # compile against the image libc instead.
 RUN npm ci \
-  && npm rebuild sqlite3 better-sqlite3 --build-from-source
+  && npm rebuild sqlite3 --build-from-source
 
 COPY tsconfig.json ./
 COPY src ./src

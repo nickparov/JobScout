@@ -14,18 +14,18 @@ flowchart TD
   App --> Stats["/stats StatsPage"]
   App --> Ops["/ops OpsPage"]
 
-  Jobs --> JobsApi["GET/DELETE/POST /api/jobs..."]
-  Write --> WritingApi["POST /api/writing/generate"]
-  Import --> ImportApi["POST /api/jobs/import-urls"]
-  Stats --> StatsApi["GET submitted-weekly / POST external-submissions"]
-  Ops --> RunsApi["POST/GET /api/runs discover"]
+  Jobs --> JobsApi["modules/jobs\nGET/DELETE/POST /api/jobs..."]
+  Write --> WritingApi["modules/ai\nPOST /api/writing/generate"]
+  Import --> ImportApi["modules/jobs\nPOST /api/jobs/import-urls"]
+  Stats --> StatsApi["modules/stats\nGET submitted-weekly / POST external"]
+  Ops --> RunsApi["modules/discovery\nPOST/GET /api/runs discover"]
 ```
 
-| Route | Page | Purpose |
-| --- | --- | --- |
-| `/` | redirect | Sends to `/jobs` |
-| `/jobs` | JobsPage | PENDING / SUBMITTED list; apply icon, ⋮ Remove/Unmark; selection mode + batch apply/unmark/delete via `POST /api/jobs/batch` |
-| `/write` | WritePage | Paste JD → welcome message or cover letter |
-| `/import` | ImportPage | Upload JSON URL array |
-| `/stats` | StatsPage | Weekly SUBMITTED + outside-app counts; add to today's external counter |
-| `/ops` | OpsPage | Deterministic multi-source Discover (limit, live progress log) |
+| Route | Page | Backend module | Purpose |
+| --- | --- | --- | --- |
+| `/` | redirect | — | Sends to `/jobs` |
+| `/jobs` | JobsPage | jobs | PENDING / SUBMITTED list; apply / unmark / batch |
+| `/write` | WritePage | ai | Paste JD → welcome message or cover letter |
+| `/import` | ImportPage | jobs | Upload JSON URL array |
+| `/stats` | StatsPage | stats | Weekly SUBMITTED + outside-app counts |
+| `/ops` | OpsPage | discovery | Discover with **location mode** + max jobs; live run log |

@@ -1,6 +1,6 @@
 # Discover stored data
 
-What JobScout discovery persists (SQLite `jobs` table by default; same shape in memory repo). Autopilot may later set lifecycle statuses such as `SUBMITTED` / `ABORTED`.
+What JobScout discovery persists (SQLite `jobs` table by default; same shape in memory repo). Domain shape lives in **`platform/job-kernel`**; Sequelize/InMemory adapters live in **`modules/jobs`**. Autopilot may later set lifecycle statuses such as `SUBMITTED` / `ABORTED`.
 
 ```mermaid
 erDiagram
@@ -60,7 +60,8 @@ Stats also reads `external_submission_days` (migration `006`): one row per local
 
 ## Notes
 
-- Default file: `SQLITE_PATH` → `./data/jobs.db`
+- Default file: `SQLITE_PATH` → `./data/jobs.db` (opened by `platform/persistence/sequelize`)
 - Rediscovery updates mutable fields (`title`, `company`, URLs via `COALESCE`, etc.) but **does not reset** lifecycle status (`SUBMITTED`, `IN_PROGRESS`, …)
 - Unique indexes: `(source, external_id)`, partial unique on `application_url`, partial unique on `employer_requisition_id`
 - Company board seed (`data/company-boards.json`) is input for ATS adapters; it is not written by the discover upsert path
+- See [modules-dependencies.md](./modules-dependencies.md)

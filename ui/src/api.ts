@@ -166,11 +166,16 @@ export interface DiscoverRunSnapshot {
   config?: Record<string, unknown>;
 }
 
-export function startDiscoverRun(limit: number): Promise<{ id: string }> {
+export type DiscoveryLocationMode = 'CHICAGO' | 'US_REMOTE' | 'US_HYBRID';
+
+export function startDiscoverRun(
+  limit: number,
+  locationMode: DiscoveryLocationMode = 'CHICAGO'
+): Promise<{ id: string }> {
   return request<{ id: string }>('/api/runs/discover', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ limit }),
+    body: JSON.stringify({ limit, locationMode }),
   });
 }
 

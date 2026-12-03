@@ -1,23 +1,23 @@
 #!/usr/bin/env node
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { JobStatus } from './domain/enums/JobStatus.js';
-import { exitCodeForStoppedReason } from './domain/types/AutoApplyResult.js';
+import { JobStatus } from './platform/job-kernel/domain/enums/JobStatus.js';
+import { exitCodeForStoppedReason } from './modules/autoApply/domain/types/AutoApplyResult.js';
 import { createApp } from './composition-root.js';
-import { logger } from './infrastructure/logging/logger.js';
-import { JobResultsPresenter } from './presentation/cli/JobResultsPresenter.js';
-import { parseArgs, printHelp } from './presentation/cli/parseArgs.js';
-import { printClientMetadataDocument } from './presentation/cli/printClientMetadata.js';
-import { exportJobsToDocs } from './presentation/cli/exportJobs.js';
+import { logger } from './platform/logging/logger.js';
+import { JobResultsPresenter } from './modules/discovery/presentation/cli/JobResultsPresenter.js';
+import { parseArgs, printHelp } from './modules/discovery/presentation/cli/parseArgs.js';
+import { printClientMetadataDocument } from './modules/autoApply/presentation/cli/printClientMetadata.js';
+import { exportJobsToDocs } from './modules/jobs/presentation/cli/exportJobs.js';
 import {
   dayKey,
   filterJobsForLocalDay,
-} from './presentation/cli/groupJobsByDay.js';
+} from './platform/job-kernel/util/groupJobsByDay.js';
 import {
   exportDiscoverCompanyList,
   formatMdY,
   printDiscoverStats,
-} from './presentation/cli/discoverCompanyList.js';
-import { mergeDiscoverCriteria } from './presentation/cli/mergeDiscoverCriteria.js';
+} from './modules/discovery/presentation/cli/discoverCompanyList.js';
+import { mergeDiscoverCriteria } from './modules/discovery/presentation/cli/mergeDiscoverCriteria.js';
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv);
@@ -47,7 +47,7 @@ async function main(): Promise<void> {
     envOverrides.MCP_MAX_DELAY_MS = '0';
   }
 
-  const app = createApp(envOverrides);
+  const app = await createApp(envOverrides);
   const presenter = new JobResultsPresenter();
 
   const ac = new AbortController();

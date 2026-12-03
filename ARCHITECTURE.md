@@ -1,63 +1,48 @@
 # Architecture
 
-JobScout is a modular monolith with Clean / Hexagonal boundaries. **macOS CLI** — multi-source discovery plus Simplify Autopilot over MCP — plus a local **jobs board** (Express API + React UI) for PENDING/SUBMITTED CRUD-style status ops and short application-copy generation.
+JobScout is a **modular monolith**: capability modules under `src/modules/*`, shared platform under `src/platform/*`, wired by composition roots (`createApp` for CLI, `createApiApp` for the API).
 
-## Layers
+## Layout
 
 ```text
-CLI / HTTP (presentation)
-  → Application (use cases + services + ports)
-    → Domain (entities, enums, pure types)
-Infrastructure implements ports and is wired in the composition root
-(createApp for CLI, createApiApp for the jobs API).
+src/platform/
+  job-kernel/  # Shared Job contract (entity, enums, IJobRepository, day helpers)
+  config/ logging/ persistence/ http/ util/
+
+src/modules/
+  jobs/        # Board feature: ListJobs/import/batch HTTP + repo implementations
+  discovery/   # ATS adapters, filtering, DiscoverJobs, runs registry + /api/runs
+  stats/       # Weekly submitted stats + external submissions
+  ai/          # LLM features (cover letter / welcome today; more later)
+  autoApply/   # Simplify Autopilot over MCP (CLI)
 ```
 
-### Domain
+Each feature module owns its application (ports/services/use cases beyond the shared kernel), infrastructure, and presentation slice. Factories live in `*/wiring/`.
 
-Pure TypeScript models: `Job`, `JobSource`, `JobStatus`, `JobSearchCriteria`, `DiscoveryResult`, `AutoApplyResult`, `CompanyBoard`. No framework or MCP imports.
+### Dependency direction
 
-### Application
+- **`platform/job-kernel`** is the shared contract — discovery, stats, autoApply, and jobs import types + `IJobRepository` from here.
+- **`modules/jobs`** implements the port (Sequelize/InMemory) and owns `/api/jobs` board use cases. It does **not** re-own the Job entity.
+- **discovery** must not import Simplify MCP / autoApply.
+- **ai** stays independent of the job repo unless a future use case needs it.
+- Platform must not import `modules/*`. Composition roots only assemble.
 
-- Ports: `IJobDiscoveryAdapter`, `IAutoApplyAdapter`, `IJobRepository`, `ICompanyBoardRegistry`, `IMcpClient`, `ILlmTextGenerator`
-- Services: `JobDiscoveryService` (multi-adapter fan-out), `JobFilteringService`, `JobDeduplicationService`
-- Use cases: `DiscoverJobs` (ATS/search adapters only — no Simplify MCP), `AutoApplySimplifyJobs` (Simplify Autopilot only), jobs-board use cases `ListJobs`, `DeleteJob`, `MarkJobApplied`, `UnmarkJobPending`, plus writing use cases `GenerateCoverLetter` and `GenerateWelcomeShortMessage`
+```text
+features → platform/job-kernel (types + port)
+modules/jobs/infrastructure → implements IJobRepository
+```
 
-Discovery orchestration never imports Simplify MCP tool names.
+### Diagrams
 
-### Infrastructure
+- [docs/mermaid-diagrams/modules-dependencies.md](docs/mermaid-diagrams/modules-dependencies.md) — module dependency graph
+- [docs/mermaid-diagrams/discover-flow.md](docs/mermaid-diagrams/discover-flow.md) — discover pipeline
+- [docs/mermaid-diagrams/api-endpoints.md](docs/mermaid-diagrams/api-endpoints.md) — HTTP surface by module
 
-- `discovery/` — ATS/search adapters, company board registry, HTTP helpers
-- `mcp/` — generic MCP client + OAuth (Keychain-backed; Autopilot only)
-- `simplify/` — Simplify tool registry + Autopilot adapter (MCP apply path)
-- `persistence/` — in-memory, better-sqlite3 (CLI), and Sequelize/sqlite3 (API) job repositories against the same `jobs.db`
-- `llm/` — `VercelAiOpenAiAdapter` (Vercel AI SDK + `@ai-sdk/openai`) implementing `ILlmTextGenerator`
-- `career/` — loads `docs/career-description.txt` for writing prompts
-- `logging/` — Pino
+### Extension points
 
-### Presentation
-
-CLI commands in `src/main.ts` with thin argument parsing, `JobResultsPresenter`, and `discoverCompanyList` for company/URL exports.
-
-HTTP jobs board in `src/presentation/http/` (Express) + `src/server.ts`, with React UI under `ui/`. Docker Compose runs `api` + `ui` (no reverse proxy).
-
-## Extension points
-
-Add a new discovery platform by:
-
-1. Implementing `IJobDiscoveryAdapter`
-2. Registering it in `src/composition-root.ts`
-
-`JobDiscoveryService` fans out across all registered adapters (optional `--source` filter), with soft per-source ceilings and isolated failures.
-
-Apply path:
-
-- `AutoApplySimplifyJobs` — Simplify Autopilot over MCP (no employer browser)
-
-Writing / LLM path:
-
-1. Implement `ILlmTextGenerator` (or swap the `@ai-sdk/*` provider inside `VercelAiOpenAiAdapter`)
-2. Wire it in `src/api-composition-root.ts`
-3. Use cases stay unchanged — they only depend on the port + career profile text
+- New ATS: implement `IJobDiscoveryAdapter` under `modules/discovery`, register in `createDiscoveryStack`.
+- New LLM feature: add use case + port under `modules/ai`, wire in `createAiStack`.
+- Writing HTTP path remains `/api/writing` for now (ai module).
 
 ## Current non-goals
 

@@ -2,18 +2,33 @@
 
 JobScout multi-source discovery pipeline (10 adapters; no Simplify MCP).
 
+**Modules:** `modules/discovery` orchestrates; persists via `platform/job-kernel` `IJobRepository` (implemented by `modules/jobs`).
+
+Entry points: **CLI** (`npm run discover`) and **Ops UI** → `POST /api/runs/discover`.
+
 ```mermaid
 flowchart TD
-  CLI["CLI: npm run discover"] --> Parse["parseArgs + mergeDiscoverCriteria"]
-  Parse --> Config["jobSearch.config.ts + env defaults"]
+  CLI["CLI: npm run discover"] --> Parse["discovery parseArgs + mergeDiscoverCriteria"]
+  Parse --> Config["modules/discovery/config/jobSearch.config"]
+  Parse --> Env["platform/config environment"]
   Parse --> Main["main.ts discover case"]
   Config --> Main
-  Main --> DJ["DiscoverJobs.execute"]
+  Env --> Main
+  Main --> Stack["createDiscoveryStack"]
+  Stack --> DJ["DiscoverJobs.execute"]
+
+  UI["Ops UI: locationMode + limit"] --> API["POST /api/runs/discover"]
+  API --> Mode["applyDiscoveryLocationMode + maxResults"]
+  Mode --> Base["baseCriteria from jobSearch.config"]
+  Base --> Mode
+  Mode --> RegistryRun["DiscoverRunRegistry.start"]
+  RegistryRun --> DJ
+
   DJ --> JDS["JobDiscoveryService.discover"]
 
   JDS --> Select["Select adapters: all or --source"]
   Select --> Reset["deduplicationService.reset"]
-  Reset --> FanOut["Fan out with Semaphore concurrency"]
+  Reset --> FanOut["Fan out with platform Semaphore"]
 
   FanOut --> GH["Greenhouse"]
   FanOut --> LV["Lever"]
@@ -26,18 +41,18 @@ flowchart TD
   FanOut --> WA["Workable"]
   FanOut --> RP["Rippling"]
 
-  GH --> Registry["CompanyBoardRegistry"]
-  LV --> Registry
-  ASH --> Registry
-  SR --> Registry
-  RT --> Registry
-  WD --> Registry
-  RP --> Registry
+  GH --> Boards["CompanyBoardRegistry"]
+  LV --> Boards
+  ASH --> Boards
+  SR --> Boards
+  RT --> Boards
+  WD --> Boards
+  RP --> Boards
   HIM --> SearchAPI["Search / feed APIs"]
   JC --> SearchAPI
   WA --> SearchAPI
 
-  Registry --> MapSort["Map DTO to DiscoveredJob + newest-first sort"]
+  Boards --> MapSort["Map DTO to DiscoveredJob + newest-first sort"]
   SearchAPI --> MapSort
 
   MapSort --> SoftCap{"Soft per-source ceiling?"}
@@ -47,45 +62,75 @@ flowchart TD
   InRunDedup -->|yes| DupCount["duplicates++"]
   InRunDedup -->|no| Filter["JobFilteringService.evaluate"]
 
-  Filter -->|REJECT| Filtered["filteredOut++"]
-  Filter -->|ACCEPT or NEEDS_REVIEW| Persist{"persist !== false?"}
+  Filter --> TitleExcl{"Excluded level? Staff/Principal/..."}
+  TitleExcl -->|yes| Filtered["filteredOut++ title_level_excluded"]
+  TitleExcl -->|no| TitleTrack{"Frontend/Fullstack/React/JS-TS engineer-dev?"}
+  TitleTrack -->|no| FilteredTitle["filteredOut++ title_not_relevant"]
+  TitleTrack -->|yes| WorkplaceLoc["workplace + location gates"]
+
+  WorkplaceLoc -->|REJECT| FilteredLoc["filteredOut++"]
+  WorkplaceLoc -->|ACCEPT or NEEDS_REVIEW| Persist{"persist !== false?"}
 
   Persist -->|no| CountOnly["Count toward target only"]
-  Persist -->|yes| Upsert["IJobRepository.upsertDiscoveredJob"]
+  Persist -->|yes| Upsert["job-kernel IJobRepository.upsertDiscoveredJob"]
 
   Upsert --> Existing{"Existing row?"}
-  Existing -->|yes| Rediscover["Merge fields; keep status; rediscovered++ — not printed"]
-  Existing -->|no| Insert["Insert; persist NEEDS_REVIEW when needed; onJob print; inserted++"]
+  Existing -->|yes| Rediscover["Merge fields; keep status; rediscovered++"]
+  Existing -->|no| Insert["Insert; persist NEEDS_REVIEW when needed; onJob; inserted++"]
 
   Insert --> Target{"inserted >= maxResults?"}
   CountOnly --> Target
   Rediscover --> More["Continue stream"]
   DupCount --> More
   Filtered --> More
+  FilteredTitle --> More
+  FilteredLoc --> More
   Pause --> More
 
-  Target -->|yes| Done["COMPLETED_TARGET_MET"]
+  Target -->|yes| DoneTarget["COMPLETED_TARGET_MET"]
   Target -->|no| More
   More --> SoftCap
 
-  Done --> Summary["DiscoveryResult + bySource stats"]
-  FanOut -->|adapter error| Partial["PARTIAL_FAILURE; others continue"]
+  DoneTarget --> Summary["DiscoveryResult + bySource stats"]
+  FanOut -->|adapter error| Partial["PARTIAL_FAILURE or FAILED; others continue"]
+  FanOut -->|abort signal| Cancelled["CANCELLED"]
   MapSort -->|board or page timeout| SkipUnit["Skip that board/page; continue source"]
   SkipUnit --> SoftCap
   Partial --> Summary
-  Summary --> Presenter["JobResultsPresenter.printSummary"]
+  Cancelled --> Summary
+  Summary --> CliOut["CLI: JobResultsPresenter.printSummary"]
+  Summary --> ApiOut["API: DiscoverRunRegistry.complete + run log"]
 ```
 
-## Location policy
+See also [modules-dependencies.md](./modules-dependencies.md).
 
-- **REMOTE:** US only (clear US markers, or bare Remote/Anywhere when `includeNationwideRemote`). Non-US remotes (Europe, Toronto, India, …) are **REJECT**.
-- **HYBRID / ONSITE:** Chicago metro only.
+## Location modes (API / Ops UI)
+
+`POST /api/runs/discover` body: `{ limit, locationMode? }`. Default `locationMode` is `CHICAGO`.
+
+| UI label | `locationMode` | `locationScope` | `workplaceTypes` | `includeNationwideRemote` |
+| --- | --- | --- | --- | --- |
+| Chicago aimed | `CHICAGO` | `CHICAGO_METRO` | `REMOTE`, `HYBRID`, `ONSITE` | `false` |
+| US remote only | `US_REMOTE` | `US_REMOTE_HYBRID` | `REMOTE` | `true` |
+| Hybrid US only | `US_HYBRID` | `US_REMOTE_HYBRID` | `HYBRID` | `true` |
+
+CLI still overrides via `--location-scope` / `--workplace` / `--nationwide-remote` (no `locationMode` id).
+
+## Location policy (after mode / CLI criteria)
+
+- **ONSITE:** Chicago metro only (any scope).
+- **HYBRID:** Chicago metro for `CHICAGO_METRO` / `CHICAGO_PLUS_US_REMOTE`; any clear US domestic location for `US_REMOTE_HYBRID`.
+- **REMOTE:** Non-US exclusive regions **REJECT**. Under `CHICAGO_METRO`, only Chicago (ambiguous → `NEEDS_REVIEW`). Under other scopes, clear US remote **ACCEPT**; bare Remote/Anywhere follows `includeNationwideRemote` (**ACCEPT** vs `NEEDS_REVIEW`).
+
+## Title filtering
+
+- Hard **REJECT** `title_level_excluded`: Staff, Principal, Distinguished, Fellow, Director, Manager, VP, Head of, Architect (Lead allowed).
+- Must match a target track (**REJECT** `title_not_relevant` otherwise): Frontend, Full-Stack, React, or JS/TS + engineer/developer.
 
 ## Failure isolation
 
-- **Across sources:** one adapter failure does not stop other adapters (`PARTIAL_FAILURE`).
-- **Within a source:** one board/page timeout or 5xx is skipped; remaining boards/queries continue. Only user cancel aborts the whole run.
-- **Timeouts** are classified as `REQUEST_TIMEOUT` (not cancel). Ctrl+C / abort signal is `CANCELLED`.
+- **Across sources:** one adapter failure does not stop other adapters (`PARTIAL_FAILURE` if any inserts, else `FAILED`).
+- **Within a source:** one board/page timeout or 5xx is skipped; remaining boards/queries continue. Only user cancel / abort signal aborts the whole run (`CANCELLED`).
+- **Timeouts** are classified as `REQUEST_TIMEOUT` (not cancel).
 - **Soft retrieve cap:** during fair-share, a source with 0 inserts stops after `max(100, softCeiling * 40)` retrieves.
-- CLI prints **newly inserted** jobs only (not rediscovered).
-
+- CLI / Ops `onJob` reports **newly inserted** jobs only (not rediscovered).

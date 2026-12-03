@@ -17,13 +17,13 @@ npm install
 cp .env.example .env
 ```
 
-Native modules (`better-sqlite3`, `keytar`) compile for your Node version. If you switch Node majors, run `npm rebuild`.
+Native modules (`sqlite3`, `keytar`) compile for your Node version. If you switch Node majors, run `npm rebuild`.
 
 ## 2. Configure search defaults
 
 Edit:
 
-- [`src/config/jobSearch.config.ts`](../src/config/jobSearch.config.ts) — keywords, location, workplace types, nationwide remote
+- [`src/modules/discovery/config/jobSearch.config.ts`](../src/modules/discovery/config/jobSearch.config.ts) — keywords, location, workplace types, nationwide remote
 - [`data/company-boards.json`](../data/company-boards.json) — Greenhouse/Lever/Ashby/… board tokens and Workday career sites
 
 CLI flags (`--keyword`, `--location`, `--source`, `--limit`, …) override config for a single `discover` run.
@@ -132,7 +132,7 @@ Autopilot does **not** drain the discovery `PENDING` queue; it uses Simplify mat
 
 | Symptom | What to try |
 | --- | --- |
-| `better-sqlite3` NODE_MODULE_VERSION mismatch | `nvm use` then `npm rebuild better-sqlite3` |
+| `sqlite3` NODE_MODULE_VERSION mismatch | `nvm use` then `npm rebuild sqlite3` |
 | Keychain / keytar errors | Grant Keychain access when prompted; re-run `auth:simplify -- --force` |
 | `insufficient_scope` / missing `mcp:write` | Re-auth with `--force` and approve write/Apply in Simplify consent |
 | CIMD / client_id errors | Confirm hosted JSON `client_id` equals the exact public URL |

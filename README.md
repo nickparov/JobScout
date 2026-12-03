@@ -35,7 +35,7 @@ npm install
 cp .env.example .env
 
 # Optional: tune keywords / location
-# edit src/config/jobSearch.config.ts
+# edit src/modules/discovery/config/jobSearch.config.ts
 # edit data/company-boards.json
 
 # Discovery does not need Simplify auth
@@ -116,7 +116,7 @@ docker compose up --build
 src/
   application/     # use cases, ports, services
   domain/          # entities, enums, pure types
-  infrastructure/  # discovery adapters, MCP, SQLite + Sequelize
+  infrastructure/  # discovery adapters, MCP, Sequelize/SQLite
   presentation/    # CLI + Express HTTP adapter
   config/          # env + jobSearch.config.ts
   server.ts        # jobs API entrypoint
@@ -136,7 +136,7 @@ docker-compose.yml # api + ui
 
 | What | Where |
 | --- | --- |
-| Keywords, location, workplace | [`src/config/jobSearch.config.ts`](src/config/jobSearch.config.ts) |
+| Keywords, location, workplace | [`src/modules/discovery/config/jobSearch.config.ts`](src/modules/discovery/config/jobSearch.config.ts) |
 | ATS board tokens / Workday sites | [`data/company-boards.json`](data/company-boards.json) |
 | Condensed career bio (Write page) | [`docs/career-description.txt`](docs/career-description.txt) |
 | OpenAI key / model for Write | `OPENAI_API_KEY`, `OPENAI_MODEL` in [`.env.example`](.env.example) |
