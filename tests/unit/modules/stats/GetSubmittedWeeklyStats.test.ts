@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GetSubmittedWeeklyStats } from '../../../../src/modules/stats/application/use-cases/GetSubmittedWeeklyStats.js';
+import { localDayKey } from '../../../../src/modules/stats/application/services/localDayKey.js';
 import { JobSource } from '../../../../src/platform/job-kernel/domain/enums/JobSource.js';
 import { JobStatus } from '../../../../src/platform/job-kernel/domain/enums/JobStatus.js';
 import { InMemoryExternalSubmissionStatsStore } from '../../../../src/modules/stats/infrastructure/persistence/InMemoryExternalSubmissionStatsStore.js';
@@ -7,7 +8,8 @@ import { InMemoryJobRepository } from '../../../../src/modules/jobs/infrastructu
 
 describe('GetSubmittedWeeklyStats', () => {
   it('returns 7 empty day buckets when nothing submitted', async () => {
-    const now = new Date(2026, 10, 29, 15, 0, 0);
+    // Fixed instant: afternoon America/Chicago on 2026-11-29
+    const now = new Date('2026-11-29T21:00:00.000Z');
     const result = await new GetSubmittedWeeklyStats(
       new InMemoryJobRepository()
     ).execute(now);
@@ -20,9 +22,8 @@ describe('GetSubmittedWeeklyStats', () => {
   it('merges SUBMITTED jobs and external day counts', async () => {
     const repo = new InMemoryJobRepository();
     const external = new InMemoryExternalSubmissionStatsStore();
-    // Use "today" as real local day so updateStatus's updatedAt lands in-window.
     const now = new Date();
-    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayKey = localDayKey(now);
 
     await repo.upsertDiscoveredJob({
       source: JobSource.EXTERNAL,
@@ -45,7 +46,7 @@ describe('GetSubmittedWeeklyStats', () => {
   it('adds external-only days without jobs', async () => {
     const repo = new InMemoryJobRepository();
     const external = new InMemoryExternalSubmissionStatsStore();
-    const now = new Date(2026, 10, 29, 12, 0, 0);
+    const now = new Date('2026-11-29T18:00:00.000Z');
 
     await external.addToDay('2026-11-28', 4);
     await external.addToDay('2026-11-29', 2);

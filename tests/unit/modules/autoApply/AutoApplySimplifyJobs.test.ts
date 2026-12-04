@@ -16,7 +16,7 @@ import { JobStatus } from '../../../../src/platform/job-kernel/domain/enums/JobS
 import { AutoApplyError, AutoApplyErrorCode } from '../../../../src/modules/autoApply/domain/errors/AutoApplyError.js';
 import { DiscoveryError } from '../../../../src/modules/discovery/domain/errors/DiscoveryError.js';
 import { DiscoveryErrorCode } from '../../../../src/modules/discovery/domain/enums/DiscoveryErrorCode.js';
-import type { JobSearchCriteria } from '../../../../src/modules/discovery/domain/types/JobSearchCriteria.js';
+import type { AutoApplySearchCriteria } from '../../../../src/modules/autoApply/domain/types/AutoApplySearchCriteria.js';
 import { InMemoryJobRepository } from '../../../../src/modules/jobs/infrastructure/persistence/InMemoryJobRepository.js';
 
 function candidate(
@@ -43,16 +43,12 @@ function basePreflight(overrides: Partial<AutoApplyPreflight> = {}): AutoApplyPr
   };
 }
 
-const baseCriteria: JobSearchCriteria = {
+const baseCriteria: AutoApplySearchCriteria = {
   keywords: ['Senior Frontend Engineer', 'React Developer'],
   location: 'Chicago, IL',
   workplaceTypes: ['REMOTE', 'HYBRID'],
-  locationScope: 'CHICAGO_PLUS_US_REMOTE',
-  includeNationwideRemote: true,
-  includePersonalizedMatches: true,
   includeKeywordSearch: true,
   excludePreviouslyApplied: true,
-  excludeExplicitNoSponsorship: true,
 };
 
 class FakeAdapter implements IAutoApplyAdapter {

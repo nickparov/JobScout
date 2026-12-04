@@ -6,7 +6,8 @@ describe('AddExternalSubmissions', () => {
   it('creates and increments today\'s external day count', async () => {
     const store = new InMemoryExternalSubmissionStatsStore();
     const useCase = new AddExternalSubmissions(store);
-    const now = new Date(2026, 11, 1, 14, 0, 0);
+    // Afternoon America/Chicago on 2026-12-01
+    const now = new Date('2026-12-01T20:00:00.000Z');
 
     const first = await useCase.execute(15, now);
     expect(first).toEqual({ day: '2026-12-01', count: 15 });

@@ -23,10 +23,11 @@ Native modules (`sqlite3`, `keytar`) compile for your Node version. If you switc
 
 Edit:
 
-- [`src/modules/discovery/config/jobSearch.config.ts`](../src/modules/discovery/config/jobSearch.config.ts) — keywords, location, workplace types, nationwide remote
+- [`src/modules/discovery/config/jobSearch.config.ts`](../src/modules/discovery/config/jobSearch.config.ts) — **discover** keywords, location, workplace types, nationwide remote
+- [`src/modules/autoApply/config/autoApplySearch.config.ts`](../src/modules/autoApply/config/autoApplySearch.config.ts) — **Autopilot** keywords, workplaceTypes, location (if HYBRID), includeKeywordSearch, excludePreviouslyApplied, MCP pacing
 - [`data/company-boards.json`](../data/company-boards.json) — Greenhouse/Lever/Ashby/… board tokens and Workday career sites
 
-CLI flags (`--keyword`, `--location`, `--source`, `--limit`, …) override config for a single `discover` run.
+CLI flags (`--keyword`, `--location`, `--source`, `--limit`, …) override config for a single `discover` run. Autopilot reads `autoApplySearch.config` only (no CLI location/workplace merge yet).
 
 Optional env (see [`.env.example`](../.env.example)):
 

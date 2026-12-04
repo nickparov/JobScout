@@ -59,7 +59,30 @@ describe('JobFilteringService', () => {
       }
     });
 
-    it('rejects Staff / Principal / Manager / Architect and bare Software Engineer', () => {
+    it('accepts exact Software Engineer / Forward Deployed Engineer titles', () => {
+      for (const title of [
+        'Software Engineer',
+        'Senior Software Engineer',
+        'Forward Deployed Engineer',
+        'Forward Deployed Software Engineer',
+        'Forward-Deployed Engineer',
+      ]) {
+        expect(titleMatchesTargetRole(title), title).toBe(true);
+        expect(titleHasExcludedLevel(title), title).toBe(false);
+        const outcome = service.evaluate(
+          job({
+            title,
+            company: 'Acme',
+            location: 'Chicago, IL',
+            workplaceType: 'HYBRID',
+          }),
+          baseCriteria
+        );
+        expect(outcome.decision, title).toBe('ACCEPT');
+      }
+    });
+
+    it('rejects Staff / Principal / Manager / Architect and non-allowlisted SE variants', () => {
       const cases: Array<{ title: string; reason: string }> = [
         { title: 'Staff Software Engineer', reason: 'title_level_excluded' },
         { title: 'Principal Frontend Engineer', reason: 'title_level_excluded' },
@@ -70,7 +93,7 @@ describe('JobFilteringService', () => {
         { title: 'VP of Engineering', reason: 'title_level_excluded' },
         { title: 'Head of Engineering', reason: 'title_level_excluded' },
         { title: 'Software Architect', reason: 'title_level_excluded' },
-        { title: 'Software Engineer', reason: 'title_not_relevant' },
+        { title: 'Backend Software Engineer', reason: 'title_not_relevant' },
         { title: 'DevOps Engineer', reason: 'title_not_relevant' },
         { title: 'Backend Engineer', reason: 'title_not_relevant' },
       ];

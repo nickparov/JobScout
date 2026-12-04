@@ -251,16 +251,6 @@ body {
   border-color: var(--accent);
 }
 
-.reload-btn.is-loading .reload-icon {
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -607,8 +597,35 @@ button.ghost {
   max-width: 720px;
 }
 
-.stats-total {
-  margin: 0.75rem 0 1.25rem;
+.stats-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 0.85rem 0 0;
+  padding: 0.75rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.stats-summary-item {
+  min-width: 0;
+  text-align: center;
+}
+
+.stats-summary-item dt {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stats-summary-item dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+  font-family: var(--font-mono);
 }
 
 .stats-external-form {

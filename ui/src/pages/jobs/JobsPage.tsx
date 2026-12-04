@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   batchJobs,
   deleteJob,
@@ -10,7 +10,8 @@ import {
   type SortDir,
 } from '../../api';
 import { JobsTable } from './components/JobsTable';
-import { ReloadIcon } from './components/ReloadIcon';
+
+const POLL_MS = 2000;
 
 export function JobsPage() {
   const [items, setItems] = useState<JobDto[]>([]);
@@ -25,13 +26,21 @@ export function JobsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [busyBatch, setBusyBatch] = useState(false);
 
+  const busyIdRef = useRef(busyId);
+  const busyBatchRef = useRef(busyBatch);
+  busyIdRef.current = busyId;
+  busyBatchRef.current = busyBatch;
+
   const clearSelection = useCallback(() => {
     setSelectedIds(new Set());
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    const silent = opts?.silent === true;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const result = await fetchJobsPage({
         page,
@@ -42,15 +51,33 @@ export function JobsPage() {
       setTotal(result.total);
       setTotalPages(result.totalPages);
       if (result.page !== page) setPage(result.page);
+      setSelectedIds((prev) => {
+        if (prev.size === 0) return prev;
+        const visible = new Set(result.items.map((job) => job.id));
+        const next = new Set([...prev].filter((id) => visible.has(id)));
+        return next.size === prev.size ? prev : next;
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load jobs');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Failed to load jobs');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [page, sortDir]);
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (busyIdRef.current || busyBatchRef.current) return;
+      void load({ silent: true });
+    };
+    const timer = window.setInterval(tick, POLL_MS);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   useEffect(() => {
@@ -179,16 +206,6 @@ export function JobsPage() {
     <>
       <div className="page-heading-row">
         <p className="subtitle page-heading">Pending &amp; Submitted jobs</p>
-        <button
-          type="button"
-          className={`icon-btn reload-btn${loading ? ' is-loading' : ''}`}
-          onClick={() => void load()}
-          disabled={loading || busyBatch}
-          aria-label="Reload jobs"
-          title="Reload"
-        >
-          <ReloadIcon />
-        </button>
       </div>
 
       <div className="toolbar">

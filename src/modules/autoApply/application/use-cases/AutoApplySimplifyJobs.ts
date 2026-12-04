@@ -10,7 +10,7 @@ import type {
   AutoApplyResult,
   AutoApplyStoppedReason,
 } from '../../domain/types/AutoApplyResult.js';
-import type { JobSearchCriteria } from '../../../discovery/domain/types/JobSearchCriteria.js';
+import type { AutoApplySearchCriteria } from '../../domain/types/AutoApplySearchCriteria.js';
 import type {
   AutoApplyMatchCandidate,
   IAutoApplyAdapter,
@@ -27,7 +27,7 @@ export interface AutoApplySimplifyJobsOptions {
   mcpMinDelayMs: number;
   mcpMaxDelayMs: number;
   /** Search filters for the post-matches `search_jobs` fallback. */
-  criteria: JobSearchCriteria;
+  criteria: AutoApplySearchCriteria;
   /** Wall-clock run deadline; 0 disables. */
   runTimeoutMs?: number;
   maxMatchPages?: number;
@@ -120,7 +120,7 @@ function resolveAbortReason(
 }
 
 function mapWorkArrangements(
-  criteria: JobSearchCriteria
+  criteria: AutoApplySearchCriteria
 ): SearchWorkArrangement[] {
   const arrangements: SearchWorkArrangement[] = [];
   for (const type of criteria.workplaceTypes) {

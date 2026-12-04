@@ -177,13 +177,25 @@ function hasEngineerOrDeveloper(normalizedTitle: string): boolean {
   return /\b(engineer|developer)\b/.test(normalizedTitle);
 }
 
+/** Exact titles (after normalizeRoleText) allowed beyond Frontend/Fullstack/React/JS-TS tracks. */
+const EXACT_ALLOWED_TITLES = new Set([
+  'software engineer',
+  'senior software engineer',
+  'forward deployed engineer',
+  'forward deployed software engineer',
+]);
+
 /**
- * Target IC tracks: Frontend, Full-Stack, React, or JS/TS engineer/developer.
- * Junior / mid / senior / lead prefixes are fine; Staff/Principal/etc. are excluded separately.
+ * Target IC tracks: Frontend, Full-Stack, React, or JS/TS engineer/developer,
+ * plus a small exact-title allowlist (Software Engineer / Forward Deployed …).
+ * Junior / mid / senior / lead prefixes are fine on track titles;
+ * Staff/Principal/etc. are excluded separately.
  */
 export function titleMatchesTargetRole(title: string): boolean {
   const normalized = normalizeRoleText(title);
   if (!normalized || !hasEngineerOrDeveloper(normalized)) return false;
+
+  if (EXACT_ALLOWED_TITLES.has(normalized)) return true;
 
   if (/\bfrontend\b/.test(normalized)) return true;
   if (/\bfullstack\b/.test(normalized)) return true;

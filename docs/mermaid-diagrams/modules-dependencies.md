@@ -55,7 +55,7 @@ flowchart TB
 | Discover adapters, filtering, `/api/runs` | `modules/discovery` |
 | Weekly stats + external submissions | `modules/stats` |
 | LLM writing (`/api/writing`) | `modules/ai` |
-| Simplify Autopilot CLI | `modules/autoApply` |
+| Simplify Autopilot CLI + `autoApplySearch.config` | `modules/autoApply` |
 | Env, DB open/migrate, HTTP shell | `platform/*` (non-kernel) |
 
 ## Wiring factories

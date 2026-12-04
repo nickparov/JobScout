@@ -1,7 +1,9 @@
 import type { Environment } from './platform/config/environment.js';
 import { loadEnvironment } from './platform/config/environment.js';
 import { jobSearchConfig } from './modules/discovery/config/jobSearch.config.js';
+import { autoApplySearchConfig } from './modules/autoApply/config/autoApplySearch.config.js';
 import type { JobSearchCriteria } from './modules/discovery/domain/types/JobSearchCriteria.js';
+import type { AutoApplySearchCriteria } from './modules/autoApply/domain/types/AutoApplySearchCriteria.js';
 import type { IJobRepository } from './platform/job-kernel/application/ports/IJobRepository.js';
 import type { IJobDiscoveryAdapter } from './modules/discovery/application/ports/IJobDiscoveryAdapter.js';
 import type { JobDiscoveryService } from './modules/discovery/application/services/JobDiscoveryService.js';
@@ -19,7 +21,10 @@ import { createJobsBoard } from './modules/jobs/wiring/createJobsBoard.js';
 
 export interface AppContext {
   env: Environment;
+  /** Discover CLI / multi-source discovery criteria. */
   criteria: JobSearchCriteria;
+  /** Autopilot (`jobs:auto-apply`) criteria — separate from discover. */
+  autoApplyCriteria: AutoApplySearchCriteria;
   authProvider: SimplifyOAuthProvider;
   mcpClient: McpClient;
   toolRegistry: SimplifyToolRegistry;
@@ -42,6 +47,11 @@ export async function createApp(
     mcpMinDelayMs: env.MCP_MIN_DELAY_MS,
     mcpMaxDelayMs: env.MCP_MAX_DELAY_MS,
   };
+  const autoApplyCriteria: AutoApplySearchCriteria = {
+    ...autoApplySearchConfig,
+    mcpMinDelayMs: env.MCP_MIN_DELAY_MS,
+    mcpMaxDelayMs: env.MCP_MAX_DELAY_MS,
+  };
 
   const repository = await createJobRepository({
     jobRepo: env.JOB_REPO,
@@ -60,6 +70,7 @@ export async function createApp(
   return {
     env,
     criteria,
+    autoApplyCriteria,
     authProvider: autoApply.authProvider,
     mcpClient: autoApply.mcpClient,
     toolRegistry: autoApply.toolRegistry,

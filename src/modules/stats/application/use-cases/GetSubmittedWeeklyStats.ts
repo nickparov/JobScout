@@ -1,7 +1,7 @@
 import { JobStatus } from '../../../../platform/job-kernel/domain/enums/JobStatus.js';
 import type { IExternalSubmissionStatsStore } from '../ports/IExternalSubmissionStatsStore.js';
 import type { IJobRepository } from '../../../../platform/job-kernel/application/ports/IJobRepository.js';
-import { localDayKey } from '../services/localDayKey.js';
+import { localDayKey, shiftDayKey } from '../services/localDayKey.js';
 
 export interface SubmittedDayCount {
   date: string;
@@ -12,12 +12,8 @@ export interface SubmittedWeeklyStats {
   days: SubmittedDayCount[];
 }
 
-function startOfLocalDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
 /**
- * Last 7 local calendar days (oldest → newest).
+ * Last 7 calendar days in America/Chicago (oldest → newest).
  * Count = SUBMITTED jobs by updatedAt day + external_submission_days for that day.
  */
 export class GetSubmittedWeeklyStats {
@@ -27,16 +23,12 @@ export class GetSubmittedWeeklyStats {
   ) {}
 
   async execute(now: Date = new Date()): Promise<SubmittedWeeklyStats> {
-    const today = startOfLocalDay(now);
-    const windowStart = new Date(today);
-    windowStart.setDate(windowStart.getDate() - 6);
-
+    const todayKey = localDayKey(now);
     const days: SubmittedDayCount[] = [];
     const counts = new Map<string, number>();
-    for (let i = 0; i < 7; i += 1) {
-      const d = new Date(windowStart);
-      d.setDate(windowStart.getDate() + i);
-      const key = localDayKey(d);
+
+    for (let i = 6; i >= 0; i -= 1) {
+      const key = shiftDayKey(todayKey, -i);
       counts.set(key, 0);
       days.push({ date: key, count: 0 });
     }

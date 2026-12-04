@@ -223,9 +223,9 @@ async function main(): Promise<void> {
         let index = 0;
         const result = await app.autoApplySimplifyJobs.execute({
           jobsNum,
-          criteria: app.criteria,
-          mcpMinDelayMs: app.criteria.mcpMinDelayMs ?? 2_000,
-          mcpMaxDelayMs: app.criteria.mcpMaxDelayMs ?? 5_000,
+          criteria: app.autoApplyCriteria,
+          mcpMinDelayMs: app.autoApplyCriteria.mcpMinDelayMs ?? 2_000,
+          mcpMaxDelayMs: app.autoApplyCriteria.mcpMaxDelayMs ?? 5_000,
           runTimeoutMs: app.env.AUTO_APPLY_RUN_TIMEOUT_MS,
           maxMatchPages: app.env.AUTO_APPLY_MAX_MATCH_PAGES,
           maxSearchPages: app.env.AUTO_APPLY_MAX_SEARCH_PAGES,

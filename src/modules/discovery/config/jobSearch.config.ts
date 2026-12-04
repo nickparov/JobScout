@@ -3,6 +3,7 @@ import { loadEnvironment } from '../../../platform/config/environment.js';
 
 const env = loadEnvironment();
 
+/** Discover / multi-source search defaults. Autopilot uses `autoApplySearch.config` instead. */
 export const jobSearchConfig: JobSearchCriteria = {
   // Search / docs hints — deterministic title gate is Frontend|Fullstack|React|JS/TS
   // engineer/developer (see JobFilteringService.titleMatchesTargetRole).

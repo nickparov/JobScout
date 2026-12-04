@@ -4,8 +4,10 @@ Simplify Autopilot (`npm run jobs:auto-apply`) in **`modules/autoApply`**. Indep
 
 ```mermaid
 flowchart TD
-  CLI["CLI: jobs:auto-apply"] --> Stack["createAutoApplyStack"]
-  Stack --> UC["AutoApplySimplifyJobs.execute"]
+  CLI["CLI: jobs:auto-apply"] --> Cfg["autoApplySearch.config"]
+  CLI --> Stack["createAutoApplyStack"]
+  Cfg --> UC["AutoApplySimplifyJobs.execute"]
+  Stack --> UC
 
   UC --> Pre["resolveTools + preflight"]
   Pre -->|incomplete / no credits| FailEarly["throw and stop"]
@@ -17,7 +19,7 @@ flowchart TD
   AfterMatches -->|yes| Summary["AutoApplyResult"]
   AfterMatches -->|no| Kw{"includeKeywordSearch?"}
   Kw -->|no| Summary
-  Kw -->|yes| Search["Phase 2: search_jobs by keywords"]
+  Kw -->|yes| Search["Phase 2: search_jobs by keywords\n+ workplace/location from config"]
   Search --> ProcSearch["Process candidates\nwith title gates"]
   ProcSearch --> Summary
 
@@ -54,13 +56,16 @@ flowchart TD
   Title["candidate.title"] --> Norm["normalizeRoleText"]
   Norm --> Excl{"Excluded level?\nStaff Principal Manager Architect ..."}
   Excl -->|yes| SkipLevel["skip title_level_excluded"]
-  Excl -->|no| Track{"Frontend OR Fullstack OR React OR JS/TS\n+ engineer/developer?"}
+  Excl -->|no| Exact{"Exact allowlist?\nSE / Senior SE / Forward Deployed …"}
+  Exact -->|yes| Other["Continue other Autopilot skips / submit"]
+  Exact -->|no| Track{"Frontend OR Fullstack OR React OR JS/TS\n+ engineer/developer?"}
   Track -->|no| SkipRole["skip title_not_relevant"]
-  Track -->|yes| Other["Continue other Autopilot skips / submit"]
+  Track -->|yes| Other
 ```
 
 ## Notes
 
+- Criteria: [`autoApplySearch.config.ts`](../../src/modules/autoApply/config/autoApplySearch.config.ts) — **not** discovery `jobSearch.config`.
 - Discovery `PENDING` queue is **not** consumed; Autopilot only talks to Simplify MCP + local job rows.
 - Tokens: macOS Keychain (`jobscout`). Pacing via `MCP_MIN_DELAY_MS` / `MCP_MAX_DELAY_MS`.
 - See [docs/SETUP.md](../SETUP.md) and [modules-dependencies.md](./modules-dependencies.md).

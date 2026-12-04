@@ -9,6 +9,7 @@ services:
       - "3001:3001"
     environment:
       API_PORT: "3001"
+      TZ: America/Chicago
       SQLITE_PATH: /data/jobs.db
       COMPANY_BOARDS_PATH: /data/company-boards.json
       CORS_ORIGIN: http://localhost:5173

@@ -64,9 +64,11 @@ flowchart TD
 
   Filter --> TitleExcl{"Excluded level? Staff/Principal/..."}
   TitleExcl -->|yes| Filtered["filteredOut++ title_level_excluded"]
-  TitleExcl -->|no| TitleTrack{"Frontend/Fullstack/React/JS-TS engineer-dev?"}
+  TitleExcl -->|no| TitleExact{"Exact allowlist?\nSE / Senior SE / Forward Deployed …"}
+  TitleExact -->|yes| WorkplaceLoc["workplace + location gates"]
+  TitleExact -->|no| TitleTrack{"Frontend/Fullstack/React/JS-TS engineer-dev?"}
   TitleTrack -->|no| FilteredTitle["filteredOut++ title_not_relevant"]
-  TitleTrack -->|yes| WorkplaceLoc["workplace + location gates"]
+  TitleTrack -->|yes| WorkplaceLoc
 
   WorkplaceLoc -->|REJECT| FilteredLoc["filteredOut++"]
   WorkplaceLoc -->|ACCEPT or NEEDS_REVIEW| Persist{"persist !== false?"}
@@ -125,7 +127,7 @@ CLI still overrides via `--location-scope` / `--workplace` / `--nationwide-remot
 ## Title filtering
 
 - Hard **REJECT** `title_level_excluded`: Staff, Principal, Distinguished, Fellow, Director, Manager, VP, Head of, Architect (Lead allowed).
-- Must match a target track (**REJECT** `title_not_relevant` otherwise): Frontend, Full-Stack, React, or JS/TS + engineer/developer.
+- Must match a target track (**REJECT** `title_not_relevant` otherwise): Frontend, Full-Stack, React, or JS/TS + engineer/developer; **or** exact normalized title `software engineer` / `senior software engineer` / `forward deployed engineer` / `forward deployed software engineer`.
 
 ## Failure isolation
 
