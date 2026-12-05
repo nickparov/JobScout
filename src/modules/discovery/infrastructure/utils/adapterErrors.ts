@@ -1,10 +1,12 @@
-import { DiscoveryError } from '../../domain/errors/DiscoveryError.js';
-import { DiscoveryErrorCode } from '../../domain/enums/DiscoveryErrorCode.js';
-import { HttpError } from '../http/discoveryFetch.js';
+import { AbortedError } from '../../../../platform/util/AbortedError.js';
 import { logger } from '../../../../platform/logging/logger.js';
+import { DiscoveryErrorCode } from '../../domain/enums/DiscoveryErrorCode.js';
+import { DiscoveryError } from '../../domain/errors/DiscoveryError.js';
+import { HttpError } from '../http/discoveryFetch.js';
 
 export function isCancelError(error: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted) return true;
+  if (error instanceof AbortedError) return true;
   return (
     error instanceof DiscoveryError && error.code === DiscoveryErrorCode.CANCELLED
   );

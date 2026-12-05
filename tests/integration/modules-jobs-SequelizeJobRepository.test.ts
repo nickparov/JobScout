@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JobSource } from '../../src/platform/job-kernel/domain/enums/JobSource.js';
 import { JobStatus } from '../../src/platform/job-kernel/domain/enums/JobStatus.js';
+import { initSequelizeModels } from '../../src/initSequelizeModels.js';
 import { openSequelize } from '../../src/platform/persistence/sequelize.js';
 import { SequelizeJobRepository } from '../../src/modules/jobs/infrastructure/persistence/SequelizeJobRepository.js';
 
@@ -25,7 +26,7 @@ describe('SequelizeJobRepository', () => {
     dirs.push(dir);
     const path = join(dir, 'jobs.db');
 
-    const sequelize = await openSequelize(path);
+    const sequelize = await openSequelize(path, { initModels: initSequelizeModels });
     sequelizes.push(sequelize);
     const repo = new SequelizeJobRepository();
 
@@ -62,7 +63,9 @@ describe('SequelizeJobRepository', () => {
   it('upserts, preserves status, and reports stats', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'jobscout-seq-upsert-'));
     dirs.push(dir);
-    const sequelize = await openSequelize(join(dir, 'jobs.db'));
+    const sequelize = await openSequelize(join(dir, 'jobs.db'), {
+      initModels: initSequelizeModels,
+    });
     sequelizes.push(sequelize);
     const repo = new SequelizeJobRepository();
 

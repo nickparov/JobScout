@@ -1,6 +1,8 @@
 import type { McpToolDefinition } from '../../application/ports/IMcpClient.js';
-import { DiscoveryError } from '../../../discovery/domain/errors/DiscoveryError.js';
-import { DiscoveryErrorCode } from '../../../discovery/domain/enums/DiscoveryErrorCode.js';
+import {
+  AutoApplyError,
+  AutoApplyErrorCode,
+} from '../../domain/errors/AutoApplyError.js';
 import { logger } from '../../../../platform/logging/logger.js';
 
 /** Legacy discovery tool mapping (kept for unused discovery adapter / tests). */
@@ -143,8 +145,8 @@ export class SimplifyToolRegistry {
   assertDiscoveryAvailable(): void {
     const ops = this.getOperations();
     if (!ops.getMatches && !ops.searchJobs) {
-      throw new DiscoveryError(
-        DiscoveryErrorCode.TOOL_NOT_AVAILABLE,
+      throw new AutoApplyError(
+        AutoApplyErrorCode.TOOL_NOT_AVAILABLE,
         'Simplify MCP exposes neither matches nor job search tools'
       );
     }
@@ -160,8 +162,8 @@ export class SimplifyToolRegistry {
     if (!ops.listResumes) missing.push('list_resumes');
     if (!ops.autoApply) missing.push('auto_apply_to_job');
     if (missing.length > 0) {
-      throw new DiscoveryError(
-        DiscoveryErrorCode.TOOL_NOT_AVAILABLE,
+      throw new AutoApplyError(
+        AutoApplyErrorCode.TOOL_NOT_AVAILABLE,
         `Simplify MCP auto-apply tools missing: ${missing.join(', ')}`
       );
     }
@@ -169,8 +171,8 @@ export class SimplifyToolRegistry {
 
   private assertResolved(): void {
     if (!this.resolved) {
-      throw new DiscoveryError(
-        DiscoveryErrorCode.TOOL_NOT_AVAILABLE,
+      throw new AutoApplyError(
+        AutoApplyErrorCode.TOOL_NOT_AVAILABLE,
         'Simplify tool registry has not been resolved yet'
       );
     }

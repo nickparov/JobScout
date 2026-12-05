@@ -14,8 +14,7 @@ import { AutoApplySimplifyJobs } from '../../../../src/modules/autoApply/applica
 import { JobSource } from '../../../../src/platform/job-kernel/domain/enums/JobSource.js';
 import { JobStatus } from '../../../../src/platform/job-kernel/domain/enums/JobStatus.js';
 import { AutoApplyError, AutoApplyErrorCode } from '../../../../src/modules/autoApply/domain/errors/AutoApplyError.js';
-import { DiscoveryError } from '../../../../src/modules/discovery/domain/errors/DiscoveryError.js';
-import { DiscoveryErrorCode } from '../../../../src/modules/discovery/domain/enums/DiscoveryErrorCode.js';
+import { AbortedError } from '../../../../src/platform/util/AbortedError.js';
 import type { AutoApplySearchCriteria } from '../../../../src/modules/autoApply/domain/types/AutoApplySearchCriteria.js';
 import { InMemoryJobRepository } from '../../../../src/modules/jobs/infrastructure/persistence/InMemoryJobRepository.js';
 
@@ -373,11 +372,11 @@ describe('AutoApplySimplifyJobs', () => {
     expect(result.submitted).toBe(0);
   });
 
-  it('returns cancelled when pace throws DiscoveryError CANCELLED', async () => {
+  it('returns cancelled when pace throws AbortedError', async () => {
     const adapter = new FakeAdapter();
     adapter.pages = [{ items: [candidate({ postingId: 'a' })] }];
     adapter.paceImpl = async () => {
-      throw new DiscoveryError(DiscoveryErrorCode.CANCELLED, 'Cancelled during wait');
+      throw new AbortedError('Cancelled during wait');
     };
     const useCase = new AutoApplySimplifyJobs(adapter, new InMemoryJobRepository());
     const result = await useCase.execute(baseOpts);

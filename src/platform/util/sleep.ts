@@ -1,5 +1,4 @@
-import { DiscoveryError } from '../../modules/discovery/domain/errors/DiscoveryError.js';
-import { DiscoveryErrorCode } from '../../modules/discovery/domain/enums/DiscoveryErrorCode.js';
+import { AbortedError } from './AbortedError.js';
 
 export function randomIntInclusive(min: number, max: number): number {
   if (max <= min) return min;
@@ -9,7 +8,7 @@ export function randomIntInclusive(min: number, max: number): number {
 export async function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0) return;
   if (signal?.aborted) {
-    throw new DiscoveryError(DiscoveryErrorCode.CANCELLED, 'Cancelled during wait');
+    throw new AbortedError('Cancelled during wait');
   }
 
   await new Promise<void>((resolve, reject) => {
@@ -20,7 +19,7 @@ export async function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 
     const onAbort = () => {
       clearTimeout(timer);
-      reject(new DiscoveryError(DiscoveryErrorCode.CANCELLED, 'Cancelled during wait'));
+      reject(new AbortedError('Cancelled during wait'));
     };
 
     signal?.addEventListener('abort', onAbort, { once: true });

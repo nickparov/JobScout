@@ -1,0 +1,75 @@
+---
+description: Portable Clean/Hexagonal/SOLID defaults for app cores; project ARCHITECTURE.md overrides
+alwaysApply: true
+---
+
+# Clean / Hexagonal architecture (portable)
+
+## Override
+
+If the repo has `ARCHITECTURE.md` (or architecture docs it links), **that wins** for folder names, module map, shared-kernel shape, and exceptions. Use this rule only where the project is silent.
+
+## Default layout
+
+Prefer feature modules (bounded contexts) with:
+
+```text
+domain/            # entities, value types, enums, domain errors — pure
+application/
+  ports/           # interfaces the app needs
+  use-cases/       # one user intention each
+  services/        # optional multi-step app logic
+infrastructure/    # adapters: DB, HTTP clients, vendors, files
+presentation/      # HTTP/CLI/UI adapters into use cases
+wiring/            # factories that bind ports → adapters
+```
+
+Optional shared `platform/` or kernel: cross-cutting tech + truly shared contracts only.
+
+## Dependency rule
+
+```text
+features  →  platform/kernel     allowed
+platform  →  features            forbidden
+feature A →  feature B           forbidden
+```
+
+Only **composition roots** assemble modules + platform.
+
+Within a feature, dependencies point **inward**:
+
+- `domain` → nothing outer
+- `application` → `domain` + ports (not infrastructure/presentation)
+- `infrastructure` / `presentation` → application ports + domain
+- `wiring` → application + infrastructure (construction only)
+
+```ts
+// ✅ use case depends on a port
+class ListItems {
+  constructor(private readonly repo: IItemRepository) {}
+  execute(input: ListItemsInput) { /* ... */ }
+}
+
+// ❌ use case imports Sequelize / Express / vendor SDK
+import { ItemModel } from '../../infrastructure/persistence/ItemModel';
+```
+
+## SOLID defaults
+
+- **SRP**: one use case ≈ one action; one adapter ≈ one tech/vendor
+- **OCP**: new integration = new adapter + register in wiring; avoid editing unrelated features
+- **ISP**: small focused ports (`IItemRepository`, not a god interface)
+- **DIP**: application code depends on ports; wiring binds implementations
+
+## Naming (when project does not specify)
+
+- Ports: `I` + role (`IItemRepository`)
+- Adapters: tech/vendor + role (`PostgresItemRepository`, `StripeBillingAdapter`)
+- Use cases: verb + noun class with `execute(...)`
+- Wiring: `create<Feature>Stack` (or equivalent factory)
+
+## Do not
+
+- Put feature business rules in composition roots or shared platform
+- Share code between features by importing each other — extract to kernel/platform or keep a tiny pure duplicate
+- Let presentation depend on concrete infrastructure when a port would do

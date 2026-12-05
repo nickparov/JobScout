@@ -25,7 +25,7 @@ Each feature module owns its application (ports/services/use cases beyond the sh
 - **`modules/jobs`** implements the port (Sequelize/InMemory) and owns `/api/jobs` board use cases. It does **not** re-own the Job entity.
 - **discovery** must not import Simplify MCP / autoApply.
 - **ai** stays independent of the job repo unless a future use case needs it.
-- Platform must not import `modules/*`. Composition roots only assemble.
+- Platform must not import `modules/*`. Composition roots only assemble (HTTP mounts routers; Sequelize `initModels` is injected).
 
 ```text
 features → platform/job-kernel (types + port)

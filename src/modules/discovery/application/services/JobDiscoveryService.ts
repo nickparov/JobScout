@@ -1,8 +1,11 @@
 import type { DiscoveredJob } from '../../../../platform/job-kernel/domain/entities/Job.js';
 import { JobSource } from '../../../../platform/job-kernel/domain/enums/JobSource.js';
 import { JobStatus } from '../../../../platform/job-kernel/domain/enums/JobStatus.js';
-import { DiscoveryError } from '../../domain/errors/DiscoveryError.js';
+import type { IJobRepository } from '../../../../platform/job-kernel/application/ports/IJobRepository.js';
+import { AbortedError } from '../../../../platform/util/AbortedError.js';
+import { Semaphore } from '../../../../platform/util/semaphore.js';
 import { DiscoveryErrorCode } from '../../domain/enums/DiscoveryErrorCode.js';
+import { DiscoveryError } from '../../domain/errors/DiscoveryError.js';
 import type {
   DiscoveryResult,
   DiscoveryRunStatus,
@@ -10,10 +13,8 @@ import type {
 } from '../../domain/types/DiscoveryResult.js';
 import type { JobSearchCriteria } from '../../domain/types/JobSearchCriteria.js';
 import type { IJobDiscoveryAdapter } from '../ports/IJobDiscoveryAdapter.js';
-import type { IJobRepository } from '../../../../platform/job-kernel/application/ports/IJobRepository.js';
 import { JobDeduplicationService } from './JobDeduplicationService.js';
 import { JobFilteringService } from './JobFilteringService.js';
-import { Semaphore } from '../../../../platform/util/semaphore.js';
 
 export interface DiscoverOptions {
   criteria: JobSearchCriteria;
@@ -208,6 +209,7 @@ export class JobDiscoveryService {
       } catch (error) {
         if (
           options.signal?.aborted ||
+          error instanceof AbortedError ||
           (error instanceof DiscoveryError && error.code === DiscoveryErrorCode.CANCELLED)
         ) {
           state.cancelled = true;

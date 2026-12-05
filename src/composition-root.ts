@@ -1,23 +1,24 @@
-import type { Environment } from './platform/config/environment.js';
-import { loadEnvironment } from './platform/config/environment.js';
-import { jobSearchConfig } from './modules/discovery/config/jobSearch.config.js';
+import { initSequelizeModels } from './initSequelizeModels.js';
 import { autoApplySearchConfig } from './modules/autoApply/config/autoApplySearch.config.js';
-import type { JobSearchCriteria } from './modules/discovery/domain/types/JobSearchCriteria.js';
+import type { AutoApplySimplifyJobs } from './modules/autoApply/application/use-cases/AutoApplySimplifyJobs.js';
 import type { AutoApplySearchCriteria } from './modules/autoApply/domain/types/AutoApplySearchCriteria.js';
-import type { IJobRepository } from './platform/job-kernel/application/ports/IJobRepository.js';
+import type { McpClient } from './modules/autoApply/infrastructure/mcp/McpClient.js';
+import type { SimplifyOAuthProvider } from './modules/autoApply/infrastructure/mcp/auth/OAuthProvider.js';
+import type { SimplifyAutoApplyAdapter } from './modules/autoApply/infrastructure/simplify/SimplifyAutoApplyAdapter.js';
+import type { SimplifyToolRegistry } from './modules/autoApply/infrastructure/simplify/SimplifyToolRegistry.js';
+import { createAutoApplyStack } from './modules/autoApply/wiring/createAutoApplyStack.js';
+import { jobSearchConfig } from './modules/discovery/config/jobSearch.config.js';
 import type { IJobDiscoveryAdapter } from './modules/discovery/application/ports/IJobDiscoveryAdapter.js';
 import type { JobDiscoveryService } from './modules/discovery/application/services/JobDiscoveryService.js';
 import type { DiscoverJobs } from './modules/discovery/application/use-cases/DiscoverJobs.js';
-import type { AutoApplySimplifyJobs } from './modules/autoApply/application/use-cases/AutoApplySimplifyJobs.js';
-import type { ImportJobsFromUrlFile } from './modules/jobs/application/use-cases/ImportJobsFromUrlFile.js';
-import type { SimplifyAutoApplyAdapter } from './modules/autoApply/infrastructure/simplify/SimplifyAutoApplyAdapter.js';
-import type { SimplifyToolRegistry } from './modules/autoApply/infrastructure/simplify/SimplifyToolRegistry.js';
-import type { McpClient } from './modules/autoApply/infrastructure/mcp/McpClient.js';
-import type { SimplifyOAuthProvider } from './modules/autoApply/infrastructure/mcp/auth/OAuthProvider.js';
-import { createAutoApplyStack } from './modules/autoApply/wiring/createAutoApplyStack.js';
+import type { JobSearchCriteria } from './modules/discovery/domain/types/JobSearchCriteria.js';
 import { createDiscoveryStack } from './modules/discovery/wiring/createDiscoveryStack.js';
+import type { ImportJobsFromUrlFile } from './modules/jobs/application/use-cases/ImportJobsFromUrlFile.js';
 import { createJobRepository } from './modules/jobs/wiring/createJobRepository.js';
 import { createJobsBoard } from './modules/jobs/wiring/createJobsBoard.js';
+import type { Environment } from './platform/config/environment.js';
+import { loadEnvironment } from './platform/config/environment.js';
+import type { IJobRepository } from './platform/job-kernel/application/ports/IJobRepository.js';
 
 export interface AppContext {
   env: Environment;
@@ -56,6 +57,7 @@ export async function createApp(
   const repository = await createJobRepository({
     jobRepo: env.JOB_REPO,
     sqlitePath: env.SQLITE_PATH,
+    initModels: initSequelizeModels,
   });
 
   const discovery = createDiscoveryStack({

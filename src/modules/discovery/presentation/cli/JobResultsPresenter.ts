@@ -1,9 +1,22 @@
 import type { Job, DiscoveredJob } from '../../../../platform/job-kernel/domain/entities/Job.js';
 import type { JobStatus } from '../../../../platform/job-kernel/domain/enums/JobStatus.js';
-import type { AutoApplyResult } from '../../../autoApply/domain/types/AutoApplyResult.js';
+import { computeJobStats, groupJobsByDay } from '../../../../platform/job-kernel/util/groupJobsByDay.js';
 import type { DiscoveryResult } from '../../domain/types/DiscoveryResult.js';
 import type { JobSearchCriteria } from '../../domain/types/JobSearchCriteria.js';
-import { computeJobStats, groupJobsByDay } from '../../../../platform/job-kernel/util/groupJobsByDay.js';
+
+/** Presentational shape for auto-apply CLI summary (avoids importing autoApply). */
+export interface AutoApplySummaryView {
+  jobsNum: number;
+  target: number;
+  submitted: number;
+  skipped: number;
+  failed: number;
+  attempted: number;
+  creditsAvailableAtStart: number;
+  creditsRemainingEstimate: number;
+  limitations: string[];
+  stoppedReason: string;
+}
 
 export class JobResultsPresenter {
   printDiscoveryHeader(
@@ -111,7 +124,7 @@ export class JobResultsPresenter {
     }
   }
 
-  printAutoApplySummary(result: AutoApplyResult): void {
+  printAutoApplySummary(result: AutoApplySummaryView): void {
     console.log('\nAUTO-APPLY SUMMARY\n');
     console.log(`Requested jobsnum:        ${String(result.jobsNum).padStart(8)}`);
     console.log(`Target (vs credits):      ${String(result.target).padStart(8)}`);

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { initSequelizeModels } from '../../src/initSequelizeModels.js';
 import { openSequelize } from '../../src/platform/persistence/sequelize.js';
 import { SequelizeExternalSubmissionStatsStore } from '../../src/modules/stats/infrastructure/persistence/SequelizeExternalSubmissionStatsStore.js';
 
@@ -21,7 +22,9 @@ describe('SequelizeExternalSubmissionStatsStore', () => {
   it('increments a day and reloads across store instances', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'jobscout-ext-'));
     dirs.push(dir);
-    const sequelize = await openSequelize(join(dir, 'jobs.db'));
+    const sequelize = await openSequelize(join(dir, 'jobs.db'), {
+      initModels: initSequelizeModels,
+    });
     sequelizes.push(sequelize);
 
     const store = new SequelizeExternalSubmissionStatsStore();

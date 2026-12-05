@@ -11,7 +11,7 @@ flowchart TB
 
   subgraph platform [platform]
     JobKernel["job-kernel\nJob DiscoveredJob enums\nIJobRepository\ngroupJobsByDay"]
-    PlatRest["config logging sequelize\nsemaphore createHttpApp"]
+    PlatRest["config logging sequelize shell\nsemaphore createHttpApp shell"]
   end
 
   subgraph features [modules]

@@ -48,7 +48,7 @@ function unwrapOrThrowToolError(raw: unknown, toolLabel: string): unknown {
     throw new AutoApplyError(
       AutoApplyErrorCode.SUBMIT_FAILED,
       `${toolLabel} failed: ${text}`,
-      { raw }
+      { details: { raw } }
     );
   }
   return unwrapToolResult(raw);
@@ -63,7 +63,7 @@ function mapSubmitResult(payload: unknown): AutoApplySubmitResult {
     throw new AutoApplyError(
       AutoApplyErrorCode.SUBMIT_FAILED,
       `auto_apply response missing submission_id: ${summarizeUnknown(payload)}`,
-      { payload }
+      { details: { payload } }
     );
   }
   const postingIdRaw = source.posting_id ?? source.postingId;

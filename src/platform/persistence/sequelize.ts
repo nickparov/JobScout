@@ -2,13 +2,20 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QueryTypes, Sequelize } from 'sequelize';
-import { initDiscoverRunModel } from '../../modules/discovery/infrastructure/persistence/DiscoverRunModel.js';
-import { initExternalSubmissionDayModel } from '../../modules/stats/infrastructure/persistence/ExternalSubmissionDayModel.js';
-import { initJobModel } from '../../modules/jobs/infrastructure/persistence/JobModel.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-export async function openSequelize(sqlitePath: string): Promise<Sequelize> {
+export type InitSequelizeModels = (sequelize: Sequelize) => void;
+
+export interface OpenSequelizeOptions {
+  /** Feature modules register their models here — platform must not import modules. */
+  initModels?: InitSequelizeModels;
+}
+
+export async function openSequelize(
+  sqlitePath: string,
+  options: OpenSequelizeOptions = {}
+): Promise<Sequelize> {
   mkdirSync(dirname(sqlitePath), { recursive: true });
 
   const sequelize = new Sequelize({
@@ -23,9 +30,7 @@ export async function openSequelize(sqlitePath: string): Promise<Sequelize> {
   await sequelize.query('PRAGMA foreign_keys = ON;');
   await migrate(sequelize);
 
-  initJobModel(sequelize);
-  initExternalSubmissionDayModel(sequelize);
-  initDiscoverRunModel(sequelize);
+  options.initModels?.(sequelize);
 
   return sequelize;
 }

@@ -5,15 +5,27 @@ export enum AutoApplyErrorCode {
   TOOL_NOT_AVAILABLE = 'TOOL_NOT_AVAILABLE',
   CANCELLED = 'CANCELLED',
   SUBMIT_FAILED = 'SUBMIT_FAILED',
+  AUTHENTICATION_REQUIRED = 'AUTHENTICATION_REQUIRED',
+  AUTHORIZATION_FAILED = 'AUTHORIZATION_FAILED',
+  REQUEST_TIMEOUT = 'REQUEST_TIMEOUT',
+  RATE_LIMITED = 'RATE_LIMITED',
+  CONNECTION_FAILED = 'CONNECTION_FAILED',
 }
 
 export class AutoApplyError extends Error {
+  readonly code: AutoApplyErrorCode;
+  readonly retryable: boolean;
+  readonly details?: unknown;
+
   constructor(
-    readonly code: AutoApplyErrorCode,
+    code: AutoApplyErrorCode,
     message: string,
-    readonly details?: unknown
+    options?: { retryable?: boolean; cause?: unknown; details?: unknown }
   ) {
-    super(message);
+    super(message, options?.cause !== undefined ? { cause: options.cause } : undefined);
     this.name = 'AutoApplyError';
+    this.code = code;
+    this.retryable = options?.retryable ?? false;
+    this.details = options?.details;
   }
 }

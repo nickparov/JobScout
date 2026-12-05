@@ -1,15 +1,20 @@
 import type { Express } from 'express';
 import type { Sequelize } from 'sequelize';
-import type { Environment } from './platform/config/environment.js';
-import { loadEnvironment } from './platform/config/environment.js';
-import { jobSearchConfig } from './modules/discovery/config/jobSearch.config.js';
-import type { JobSearchCriteria } from './modules/discovery/domain/types/JobSearchCriteria.js';
-import type { IJobRepository } from './platform/job-kernel/application/ports/IJobRepository.js';
-import type { DiscoverJobs } from './modules/discovery/application/use-cases/DiscoverJobs.js';
+import { initSequelizeModels } from './initSequelizeModels.js';
+import { createAiStack } from './modules/ai/wiring/createAiStack.js';
+import { createWritingRouter, writingErrorHandler } from './modules/ai/presentation/http/writingRouter.js';
 import type { GenerateCoverLetter } from './modules/ai/application/use-cases/GenerateCoverLetter.js';
 import type { GenerateWelcomeShortMessage } from './modules/ai/application/use-cases/GenerateWelcomeShortMessage.js';
+import { jobSearchConfig } from './modules/discovery/config/jobSearch.config.js';
+import type { JobSearchCriteria } from './modules/discovery/domain/types/JobSearchCriteria.js';
+import type { DiscoverJobs } from './modules/discovery/application/use-cases/DiscoverJobs.js';
+import { DiscoverRunRegistry } from './modules/discovery/infrastructure/runs/DiscoverRunRegistry.js';
+import { createRunsRouter } from './modules/discovery/presentation/http/runsRouter.js';
+import { createDiscoveryStack } from './modules/discovery/wiring/createDiscoveryStack.js';
 import type { AddExternalSubmissions } from './modules/stats/application/use-cases/AddExternalSubmissions.js';
 import type { GetSubmittedWeeklyStats } from './modules/stats/application/use-cases/GetSubmittedWeeklyStats.js';
+import { createStatsRouter } from './modules/stats/presentation/http/statsRouter.js';
+import { createStatsStack } from './modules/stats/wiring/createStatsStack.js';
 import type { BatchJobActions } from './modules/jobs/application/use-cases/BatchJobActions.js';
 import type { DeleteJob } from './modules/jobs/application/use-cases/DeleteJob.js';
 import type { ImportJobsFromUrlFile } from './modules/jobs/application/use-cases/ImportJobsFromUrlFile.js';
@@ -17,13 +22,13 @@ import type { ListJobs } from './modules/jobs/application/use-cases/ListJobs.js'
 import type { MarkJobApplied } from './modules/jobs/application/use-cases/MarkJobApplied.js';
 import type { UnmarkJobPending } from './modules/jobs/application/use-cases/UnmarkJobPending.js';
 import { SequelizeJobRepository } from './modules/jobs/infrastructure/persistence/SequelizeJobRepository.js';
-import { DiscoverRunRegistry } from './modules/discovery/infrastructure/runs/DiscoverRunRegistry.js';
-import { openSequelize } from './platform/persistence/sequelize.js';
-import { createHttpApp } from './platform/http/createHttpApp.js';
-import { createAiStack } from './modules/ai/wiring/createAiStack.js';
-import { createDiscoveryStack } from './modules/discovery/wiring/createDiscoveryStack.js';
+import { createJobsRouter, jobsErrorHandler } from './modules/jobs/presentation/http/jobsRouter.js';
 import { createJobsBoard } from './modules/jobs/wiring/createJobsBoard.js';
-import { createStatsStack } from './modules/stats/wiring/createStatsStack.js';
+import type { Environment } from './platform/config/environment.js';
+import { loadEnvironment } from './platform/config/environment.js';
+import { createHttpApp } from './platform/http/createHttpApp.js';
+import type { IJobRepository } from './platform/job-kernel/application/ports/IJobRepository.js';
+import { openSequelize } from './platform/persistence/sequelize.js';
 
 export interface ApiContext {
   env: Environment;
@@ -48,7 +53,9 @@ export async function createApiApp(
   envOverrides: Record<string, string | undefined> = {}
 ): Promise<ApiContext> {
   const env = loadEnvironment(envOverrides);
-  const sequelize = await openSequelize(env.SQLITE_PATH);
+  const sequelize = await openSequelize(env.SQLITE_PATH, {
+    initModels: initSequelizeModels,
+  });
   const repository = new SequelizeJobRepository();
 
   const criteria: JobSearchCriteria = {
@@ -77,16 +84,44 @@ export async function createApiApp(
 
   const app = createHttpApp({
     corsOrigin: env.CORS_ORIGIN,
-    ...jobsBoard,
-    getSubmittedWeeklyStats: stats.getSubmittedWeeklyStats,
-    addExternalSubmissions: stats.addExternalSubmissions,
-    discoverRuns,
-    discoverJobs: discovery.discoverJobs,
-    baseCriteria: criteria,
-    adapterConcurrency: env.DISCOVERY_ADAPTER_CONCURRENCY,
-    generateCoverLetter: ai.generateCoverLetter,
-    generateWelcomeShortMessage: ai.generateWelcomeShortMessage,
-    llmConfigured: ai.llmConfigured,
+    routes: [
+      {
+        path: '/api/jobs',
+        router: createJobsRouter({
+          listJobs: jobsBoard.listJobs,
+          deleteJob: jobsBoard.deleteJob,
+          markJobApplied: jobsBoard.markJobApplied,
+          unmarkJobPending: jobsBoard.unmarkJobPending,
+          batchJobActions: jobsBoard.batchJobActions,
+          importJobsFromUrlFile: jobsBoard.importJobsFromUrlFile,
+        }),
+      },
+      {
+        path: '/api/stats',
+        router: createStatsRouter({
+          getSubmittedWeeklyStats: stats.getSubmittedWeeklyStats,
+          addExternalSubmissions: stats.addExternalSubmissions,
+        }),
+      },
+      {
+        path: '/api/runs',
+        router: createRunsRouter({
+          discoverRuns,
+          discoverJobs: discovery.discoverJobs,
+          baseCriteria: criteria,
+          adapterConcurrency: env.DISCOVERY_ADAPTER_CONCURRENCY,
+        }),
+      },
+      {
+        path: '/api/writing',
+        router: createWritingRouter({
+          generateCoverLetter: ai.generateCoverLetter,
+          generateWelcomeShortMessage: ai.generateWelcomeShortMessage,
+          llmConfigured: ai.llmConfigured,
+        }),
+      },
+    ],
+    errorHandlers: [jobsErrorHandler, writingErrorHandler],
   });
 
   return {

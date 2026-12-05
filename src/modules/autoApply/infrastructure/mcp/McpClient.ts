@@ -4,11 +4,13 @@ import {
   UnauthorizedError,
   IssuerMismatchError,
 } from '@modelcontextprotocol/client';
-import type { IMcpClient, McpToolDefinition } from '../../application/ports/IMcpClient.js';
-import { DiscoveryError } from '../../../discovery/domain/errors/DiscoveryError.js';
-import { DiscoveryErrorCode } from '../../../discovery/domain/enums/DiscoveryErrorCode.js';
 import { logger } from '../../../../platform/logging/logger.js';
 import { sleep } from '../../../../platform/util/sleep.js';
+import type { IMcpClient, McpToolDefinition } from '../../application/ports/IMcpClient.js';
+import {
+  AutoApplyError,
+  AutoApplyErrorCode,
+} from '../../domain/errors/AutoApplyError.js';
 import { SimplifyOAuthProvider } from './auth/OAuthProvider.js';
 
 export interface McpClientOptions {
@@ -18,19 +20,19 @@ export interface McpClientOptions {
   maxRetries?: number;
 }
 
-function mapTransportError(error: unknown): DiscoveryError {
-  if (error instanceof DiscoveryError) return error;
+function mapTransportError(error: unknown): AutoApplyError {
+  if (error instanceof AutoApplyError) return error;
   if (error instanceof UnauthorizedError) {
-    return new DiscoveryError(
-      DiscoveryErrorCode.AUTHENTICATION_REQUIRED,
+    return new AutoApplyError(
+      AutoApplyErrorCode.AUTHENTICATION_REQUIRED,
       'Authentication required for Simplify MCP',
       { cause: error }
     );
   }
   const message = error instanceof Error ? error.message : String(error);
   if (/does not support dynamic client registration/i.test(message)) {
-    return new DiscoveryError(
-      DiscoveryErrorCode.AUTHORIZATION_FAILED,
+    return new AutoApplyError(
+      AutoApplyErrorCode.AUTHORIZATION_FAILED,
       [
         'Simplify OAuth does not support Dynamic Client Registration.',
         'It does support Client ID Metadata Documents (CIMD).',
@@ -43,18 +45,18 @@ function mapTransportError(error: unknown): DiscoveryError {
     );
   }
   if (/timeout/i.test(message)) {
-    return new DiscoveryError(DiscoveryErrorCode.REQUEST_TIMEOUT, message, {
+    return new AutoApplyError(AutoApplyErrorCode.REQUEST_TIMEOUT, message, {
       retryable: true,
       cause: error,
     });
   }
   if (/429|rate.?limit/i.test(message)) {
-    return new DiscoveryError(DiscoveryErrorCode.RATE_LIMITED, message, {
+    return new AutoApplyError(AutoApplyErrorCode.RATE_LIMITED, message, {
       retryable: true,
       cause: error,
     });
   }
-  return new DiscoveryError(DiscoveryErrorCode.CONNECTION_FAILED, message, {
+  return new AutoApplyError(AutoApplyErrorCode.CONNECTION_FAILED, message, {
     retryable: true,
     cause: error,
   });
@@ -110,14 +112,14 @@ export class McpClient implements IMcpClient {
       await this.transport.finishAuth(callbackParams);
     } catch (error) {
       if (error instanceof IssuerMismatchError) {
-        throw new DiscoveryError(
-          DiscoveryErrorCode.AUTHORIZATION_FAILED,
+        throw new AutoApplyError(
+          AutoApplyErrorCode.AUTHORIZATION_FAILED,
           'Authorization failed: issuer mismatch',
           { cause: error }
         );
       }
-      throw new DiscoveryError(
-        DiscoveryErrorCode.AUTHORIZATION_FAILED,
+      throw new AutoApplyError(
+        AutoApplyErrorCode.AUTHORIZATION_FAILED,
         'Failed to complete OAuth token exchange',
         { cause: error }
       );
@@ -205,8 +207,8 @@ export class McpClient implements IMcpClient {
 
   private requireClient(): Client {
     if (!this.client) {
-      throw new DiscoveryError(
-        DiscoveryErrorCode.CONNECTION_FAILED,
+      throw new AutoApplyError(
+        AutoApplyErrorCode.CONNECTION_FAILED,
         'MCP client is not connected'
       );
     }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DiscoveryError } from '../../../../src/modules/discovery/domain/errors/DiscoveryError.js';
-import { DiscoveryErrorCode } from '../../../../src/modules/discovery/domain/enums/DiscoveryErrorCode.js';
+import { AbortedError } from '../../../../src/platform/util/AbortedError.js';
 import { sleep, sleepWithJitter } from '../../../../src/platform/util/sleep.js';
 
 describe('sleep utilities', () => {
@@ -14,8 +13,6 @@ describe('sleep utilities', () => {
     const ac = new AbortController();
     const pending = sleep(1_000, ac.signal);
     ac.abort();
-    await expect(pending).rejects.toMatchObject({
-      code: DiscoveryErrorCode.CANCELLED,
-    } satisfies Partial<DiscoveryError>);
+    await expect(pending).rejects.toBeInstanceOf(AbortedError);
   });
 });

@@ -1,7 +1,11 @@
 import { JobSource } from '../../../../platform/job-kernel/domain/enums/JobSource.js';
 import { JobStatus } from '../../../../platform/job-kernel/domain/enums/JobStatus.js';
-import { DiscoveryError } from '../../../discovery/domain/errors/DiscoveryError.js';
-import { DiscoveryErrorCode } from '../../../discovery/domain/enums/DiscoveryErrorCode.js';
+import type { IJobRepository } from '../../../../platform/job-kernel/application/ports/IJobRepository.js';
+import { AbortedError } from '../../../../platform/util/AbortedError.js';
+import {
+  titleHasExcludedLevel,
+  titleMatchesTargetRole,
+} from '../../../../platform/util/titleRoleMatch.js';
 import {
   AutoApplyError,
   AutoApplyErrorCode,
@@ -16,11 +20,6 @@ import type {
   IAutoApplyAdapter,
   SearchWorkArrangement,
 } from '../ports/IAutoApplyAdapter.js';
-import type { IJobRepository } from '../../../../platform/job-kernel/application/ports/IJobRepository.js';
-import {
-  titleHasExcludedLevel,
-  titleMatchesTargetRole,
-} from '../../../discovery/application/services/JobFilteringService.js';
 
 export interface AutoApplySimplifyJobsOptions {
   jobsNum: number;
@@ -94,7 +93,7 @@ function isAbortLike(error: unknown): boolean {
   if (error instanceof AutoApplyError && error.code === AutoApplyErrorCode.CANCELLED) {
     return true;
   }
-  if (error instanceof DiscoveryError && error.code === DiscoveryErrorCode.CANCELLED) {
+  if (error instanceof AbortedError) {
     return true;
   }
   if (error instanceof Error) {
@@ -183,7 +182,7 @@ export class AutoApplySimplifyJobs {
         throw new AutoApplyError(
           AutoApplyErrorCode.PROFILE_INCOMPLETE,
           `Simplify Autopilot profile incomplete. Missing: ${preflight.missingFields.join(', ') || 'unknown'}`,
-          { missingFields: preflight.missingFields }
+          { details: { missingFields: preflight.missingFields } }
         );
       }
 
@@ -191,7 +190,7 @@ export class AutoApplySimplifyJobs {
         throw new AutoApplyError(
           AutoApplyErrorCode.NO_CREDITS,
           'No Autopilot credits available',
-          { credits: preflight.credits }
+          { details: { credits: preflight.credits } }
         );
       }
 

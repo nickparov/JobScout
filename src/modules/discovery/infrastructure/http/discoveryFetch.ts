@@ -1,6 +1,7 @@
-import { DiscoveryError } from '../../domain/errors/DiscoveryError.js';
-import { DiscoveryErrorCode } from '../../domain/enums/DiscoveryErrorCode.js';
+import { AbortedError } from '../../../../platform/util/AbortedError.js';
 import { sleep } from '../../../../platform/util/sleep.js';
+import { DiscoveryErrorCode } from '../../domain/enums/DiscoveryErrorCode.js';
+import { DiscoveryError } from '../../domain/errors/DiscoveryError.js';
 
 export class HttpError extends Error {
   constructor(
@@ -132,7 +133,10 @@ export async function fetchDiscoveryJson<T>(
     } catch (error) {
       lastError = error;
 
-      if (error instanceof DiscoveryError && error.code === DiscoveryErrorCode.CANCELLED) {
+      if (
+        error instanceof AbortedError ||
+        (error instanceof DiscoveryError && error.code === DiscoveryErrorCode.CANCELLED)
+      ) {
         throw error;
       }
       if (error instanceof HttpError && error.status < 500 && error.status !== 429) {
@@ -149,7 +153,11 @@ export async function fetchDiscoveryJson<T>(
         continue;
       }
 
-      if (error instanceof HttpError || error instanceof DiscoveryError) {
+      if (
+        error instanceof HttpError ||
+        error instanceof DiscoveryError ||
+        error instanceof AbortedError
+      ) {
         throw error;
       }
       throwClassifiedAbort(error, url, options.signal, timedOut);
@@ -194,7 +202,11 @@ export async function fetchDiscoveryText(
     }
     return await response.text();
   } catch (error) {
-    if (error instanceof HttpError || error instanceof DiscoveryError) {
+    if (
+      error instanceof HttpError ||
+      error instanceof DiscoveryError ||
+      error instanceof AbortedError
+    ) {
       throw error;
     }
     throwClassifiedAbort(error, url, options.signal, timedOut);

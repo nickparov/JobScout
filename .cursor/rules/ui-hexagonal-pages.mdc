@@ -1,0 +1,51 @@
+---
+description: Portable page-local hexagonal UI layout; project ARCHITECTURE.md overrides
+alwaysApply: true
+---
+
+# UI page hexagonal layout (portable)
+
+## Override
+
+If the repo has `ARCHITECTURE.md` (or UI architecture docs it links), **that wins** for routes, shared folders, and exceptions. Use this rule only where the project is silent.
+
+## Default page layout
+
+Prefer one folder per page/route:
+
+```text
+pages/<page>/
+  <Page>Page.tsx           # composes the page; thin
+  components/              # presentational React only
+  application/             # orchestration, hooks, pure transforms, ports
+  infrastructure/          # HTTP/API adapters + page DTO types
+```
+
+## Layer rules
+
+- **`components/`**: render UI from props/callbacks. No `fetch`, no API modules, no route-global side effects.
+- **`application/`**: page logic (load/mutate helpers, hooks, pure summaries). Depends on ports or page `infrastructure` APIs — not on JSX layout details.
+- **`infrastructure/`**: network/storage adapters and DTO types for **this page only**. No JSX.
+- **Page file**: wires application + infrastructure into components; keep orchestration out of deep presentational trees.
+
+```ts
+// ✅ page infrastructure owns the API call
+// pages/items/infrastructure/itemsApi.ts
+export async function fetchItemsPage(query: ItemsQuery): Promise<ItemsPageDto> { /* ... */ }
+
+// ❌ presentational component fetches
+export function ItemsTable() {
+  useEffect(() => { void fetch('/api/items').then(/* ... */); }, []);
+}
+```
+
+## Shared vs page-owned
+
+- Shared shell (nav, theme, brand) and a thin HTTP helper live **outside** pages (e.g. `components/`, `lib/`).
+- Do **not** grow a god `api.ts` that owns every endpoint — split by page under `infrastructure/`.
+- Do **not** import another page’s `infrastructure/` or `application/`.
+- Do **not** import server feature modules from the UI package; speak HTTP (or the project’s public client contract).
+
+## State
+
+Prefer local page state unless the project already standardizes a shared store. Don’t introduce global client state for single-page concerns.

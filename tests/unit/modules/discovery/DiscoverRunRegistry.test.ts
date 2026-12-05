@@ -2,9 +2,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { initSequelizeModels } from '../../../../src/initSequelizeModels.js';
 import { DiscoverRunModel } from '../../../../src/modules/discovery/infrastructure/persistence/DiscoverRunModel.js';
-import { openSequelize } from '../../../../src/platform/persistence/sequelize.js';
 import { DiscoverRunRegistry } from '../../../../src/modules/discovery/infrastructure/runs/DiscoverRunRegistry.js';
+import { openSequelize } from '../../../../src/platform/persistence/sequelize.js';
 
 describe('DiscoverRunRegistry', () => {
   it('allows one active run and completes with counters', async () => {
@@ -61,7 +62,9 @@ describe('DiscoverRunRegistry SQLite persistence', () => {
 
   it('flushes buffered logs and hydrates get() after memory eviction', async () => {
     dir = mkdtempSync(join(tmpdir(), 'jobscout-runs-'));
-    const sequelize = await openSequelize(join(dir, 'test.db'));
+    const sequelize = await openSequelize(join(dir, 'test.db'), {
+      initModels: initSequelizeModels,
+    });
     const registry = new DiscoverRunRegistry(sequelize);
 
     const run = await registry.start('discover');
