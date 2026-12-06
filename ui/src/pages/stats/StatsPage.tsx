@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from "react";
 import {
   addExternalSubmissions,
+  decreaseExternalSubmissions,
   fetchSubmittedWeekly,
   type SubmittedWeeklyStats,
-} from '../../api';
-import { weeklyDaySummary } from './weeklySummary';
+} from "../../api";
+import { OutsideSubmissionsAdjust } from "./components/OutsideSubmissionsAdjust";
+import { weeklyDaySummary } from "./weeklySummary";
 
 export function StatsPage() {
   const [data, setData] = useState<SubmittedWeeklyStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [externalCount, setExternalCount] = useState(1);
+  const [amount, setAmount] = useState(1);
   const [updating, setUpdating] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
 
@@ -20,7 +22,7 @@ export function StatsPage() {
     try {
       setData(await fetchSubmittedWeekly());
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load stats');
+      setError(err instanceof Error ? err.message : "Failed to load stats");
     } finally {
       setLoading(false);
     }
@@ -30,80 +32,71 @@ export function StatsPage() {
     void load();
   }, [load]);
 
-  async function handleAddExternal() {
+  async function handleAdjust(direction: "add" | "remove") {
     setUpdating(true);
     setUpdateError(null);
     try {
-      await addExternalSubmissions(externalCount);
-      setExternalCount(1);
+      if (direction === "add") {
+        await addExternalSubmissions(amount);
+      } else {
+        await decreaseExternalSubmissions(amount);
+      }
+      setAmount(1);
       await load();
     } catch (err) {
       setUpdateError(
-        err instanceof Error ? err.message : 'Failed to update submissions'
+        err instanceof Error ? err.message : "Failed to update submissions"
       );
     } finally {
       setUpdating(false);
     }
   }
 
-  const chartMax = data
-    ? Math.max(1, ...data.days.map((d) => d.count))
-    : 1;
+  const chartMax = data ? Math.max(1, ...data.days.map((d) => d.count)) : 1;
   const summary = data ? weeklyDaySummary(data.days) : null;
+  const externalToday = data?.days[data.days.length - 1]?.external ?? 0;
 
   return (
     <div className="stats-page">
-      <div className="page-heading-row">
-        <h2 className="page-heading import-title">Submitted this week</h2>
-        <button type="button" className="ghost" onClick={() => void load()} disabled={loading}>
-          Refresh
-        </button>
-      </div>
-      <p className="import-help">
-        Count of jobs marked <strong>SUBMITTED</strong> by day (using last status update
-        time), plus applications you logged as submitted outside JobScout. Last 7 local
-        calendar days.
-      </p>
-
-      <form
-        className="stats-external-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void handleAddExternal();
-        }}
-      >
-        <label className="ops-label" htmlFor="external-submissions">
-          Applications submitted outside the app (adds to today)
-        </label>
-        <div className="stats-external-row">
-          <input
-            id="external-submissions"
-            type="number"
-            min={1}
-            max={500}
-            value={externalCount}
-            disabled={updating}
-            onChange={(e) =>
-              setExternalCount(Math.max(1, Number(e.target.value) || 1))
-            }
-          />
+      <header className="stats-page-header">
+        <div className="page-heading-row">
+          <h2 className="page-heading import-title">Submitted this week</h2>
           <button
-            type="submit"
-            className="primary"
-            disabled={updating || externalCount < 1}
+            type="button"
+            className="ghost"
+            onClick={() => void load()}
+            disabled={loading}
           >
-            {updating ? 'Updating…' : 'Update'}
+            Refresh
           </button>
         </div>
-        {updateError ? <div className="error">{updateError}</div> : null}
-      </form>
+        <p className="import-help">
+          Daily total of board jobs marked <strong>SUBMITTED</strong> plus
+          applications you logged as submitted outside JobScout. Last 7 local
+          calendar days.
+        </p>
+      </header>
+
+      <OutsideSubmissionsAdjust
+        amount={amount}
+        externalToday={externalToday}
+        updating={updating}
+        error={updateError}
+        onAmountChange={setAmount}
+        onAdd={() => void handleAdjust("add")}
+        onRemove={() => void handleAdjust("remove")}
+      />
 
       {error ? <div className="error">{error}</div> : null}
       {loading && !data ? <p className="muted">Loading…</p> : null}
 
       {data && summary ? (
-        <>
-          <div className="bar-chart" role="img" aria-label="Submitted applications by day">
+        <section className="stats-chart-panel">
+          <div
+            className="bar-chart"
+            role="img"
+            aria-label="Submitted applications by day"
+          >
             {data.days.map((day) => {
               const heightPct = Math.round((day.count / chartMax) * 100);
               const label = day.date.slice(5);
@@ -114,7 +107,7 @@ export function StatsPage() {
                     <div
                       className="bar-fill"
                       style={{ height: `${heightPct}%` }}
-                      title={`${day.date}: ${day.count}`}
+                      title={`${day.date}: ${day.count} total (${day.external} outside)`}
                     />
                   </div>
                   <div className="bar-label">{label}</div>
@@ -144,7 +137,7 @@ export function StatsPage() {
               <dd>{summary.max}</dd>
             </div>
           </dl>
-        </>
+        </section>
       ) : null}
     </div>
   );

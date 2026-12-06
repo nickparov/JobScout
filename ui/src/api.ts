@@ -113,6 +113,7 @@ export interface ImportUrlsResult {
 export interface SubmittedDayCount {
   date: string;
   count: number;
+  external: number;
 }
 
 export interface SubmittedWeeklyStats {
@@ -132,11 +133,28 @@ export interface ExternalSubmissionsResult {
 export function addExternalSubmissions(
   count: number
 ): Promise<ExternalSubmissionsResult> {
-  return request<ExternalSubmissionsResult>('/api/stats/external-submissions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ count }),
-  });
+  return request<ExternalSubmissionsResult>(
+    '/api/stats/external-submissions/increase',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ count }),
+    }
+  );
+}
+
+/** Subtract outside-app submissions from today (floored at 0). */
+export function decreaseExternalSubmissions(
+  count: number
+): Promise<ExternalSubmissionsResult> {
+  return request<ExternalSubmissionsResult>(
+    '/api/stats/external-submissions/decrease',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ count }),
+    }
+  );
 }
 
 export type DiscoverRunStatus =

@@ -12,6 +12,7 @@ import { DiscoverRunRegistry } from './modules/discovery/infrastructure/runs/Dis
 import { createRunsRouter } from './modules/discovery/presentation/http/runsRouter.js';
 import { createDiscoveryStack } from './modules/discovery/wiring/createDiscoveryStack.js';
 import type { AddExternalSubmissions } from './modules/stats/application/use-cases/AddExternalSubmissions.js';
+import type { DecreaseExternalSubmissions } from './modules/stats/application/use-cases/DecreaseExternalSubmissions.js';
 import type { GetSubmittedWeeklyStats } from './modules/stats/application/use-cases/GetSubmittedWeeklyStats.js';
 import { createStatsRouter } from './modules/stats/presentation/http/statsRouter.js';
 import { createStatsStack } from './modules/stats/wiring/createStatsStack.js';
@@ -42,6 +43,7 @@ export interface ApiContext {
   importJobsFromUrlFile: ImportJobsFromUrlFile;
   getSubmittedWeeklyStats: GetSubmittedWeeklyStats;
   addExternalSubmissions: AddExternalSubmissions;
+  decreaseExternalSubmissions: DecreaseExternalSubmissions;
   discoverJobs: DiscoverJobs;
   discoverRuns: DiscoverRunRegistry;
   generateCoverLetter: GenerateCoverLetter | null;
@@ -101,6 +103,7 @@ export async function createApiApp(
         router: createStatsRouter({
           getSubmittedWeeklyStats: stats.getSubmittedWeeklyStats,
           addExternalSubmissions: stats.addExternalSubmissions,
+          decreaseExternalSubmissions: stats.decreaseExternalSubmissions,
         }),
       },
       {
@@ -131,6 +134,7 @@ export async function createApiApp(
     ...jobsBoard,
     getSubmittedWeeklyStats: stats.getSubmittedWeeklyStats,
     addExternalSubmissions: stats.addExternalSubmissions,
+    decreaseExternalSubmissions: stats.decreaseExternalSubmissions,
     discoverJobs: discovery.discoverJobs,
     discoverRuns,
     generateCoverLetter: ai.generateCoverLetter,

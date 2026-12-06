@@ -5,7 +5,10 @@ import { localDayKey, shiftDayKey } from '../services/localDayKey.js';
 
 export interface SubmittedDayCount {
   date: string;
+  /** SUBMITTED jobs for the day + outside-app external count. */
   count: number;
+  /** Outside-app submissions logged for the day. */
+  external: number;
 }
 
 export interface SubmittedWeeklyStats {
@@ -25,19 +28,21 @@ export class GetSubmittedWeeklyStats {
   async execute(now: Date = new Date()): Promise<SubmittedWeeklyStats> {
     const todayKey = localDayKey(now);
     const days: SubmittedDayCount[] = [];
-    const counts = new Map<string, number>();
+    const boardCounts = new Map<string, number>();
+    const externalCounts = new Map<string, number>();
 
     for (let i = 6; i >= 0; i -= 1) {
       const key = shiftDayKey(todayKey, -i);
-      counts.set(key, 0);
-      days.push({ date: key, count: 0 });
+      boardCounts.set(key, 0);
+      externalCounts.set(key, 0);
+      days.push({ date: key, count: 0, external: 0 });
     }
 
     const submitted = await this.repository.findByStatus(JobStatus.SUBMITTED);
     for (const job of submitted) {
       const key = localDayKey(job.updatedAt);
-      if (!counts.has(key)) continue;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      if (!boardCounts.has(key)) continue;
+      boardCounts.set(key, (boardCounts.get(key) ?? 0) + 1);
     }
 
     if (this.externalStore) {
@@ -45,13 +50,16 @@ export class GetSubmittedWeeklyStats {
       const toDay = days[6]!.date;
       const external = await this.externalStore.getCountsBetween(fromDay, toDay);
       for (const row of external) {
-        if (!counts.has(row.day)) continue;
-        counts.set(row.day, (counts.get(row.day) ?? 0) + row.count);
+        if (!externalCounts.has(row.day)) continue;
+        externalCounts.set(row.day, row.count);
       }
     }
 
     for (const day of days) {
-      day.count = counts.get(day.date) ?? 0;
+      const board = boardCounts.get(day.date) ?? 0;
+      const external = externalCounts.get(day.date) ?? 0;
+      day.external = external;
+      day.count = board + external;
     }
 
     return { days };

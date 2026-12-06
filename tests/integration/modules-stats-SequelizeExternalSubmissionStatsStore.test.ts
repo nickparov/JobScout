@@ -28,17 +28,29 @@ describe('SequelizeExternalSubmissionStatsStore', () => {
     sequelizes.push(sequelize);
 
     const store = new SequelizeExternalSubmissionStatsStore();
-    expect(await store.addToDay('2026-12-01', 15)).toEqual({
+    expect(await store.adjustDay('2026-12-01', 15)).toEqual({
       day: '2026-12-01',
       count: 15,
     });
-    expect(await store.addToDay('2026-12-01', 3)).toEqual({
+    expect(await store.adjustDay('2026-12-01', 3)).toEqual({
       day: '2026-12-01',
       count: 18,
+    });
+    expect(await store.adjustDay('2026-12-01', -5)).toEqual({
+      day: '2026-12-01',
+      count: 13,
+    });
+    expect(await store.adjustDay('2026-12-01', -100)).toEqual({
+      day: '2026-12-01',
+      count: 0,
+    });
+    expect(await store.adjustDay('2026-12-02', -3)).toEqual({
+      day: '2026-12-02',
+      count: 0,
     });
 
     const cold = new SequelizeExternalSubmissionStatsStore();
     const between = await cold.getCountsBetween('2026-12-01', '2026-12-01');
-    expect(between).toEqual([{ day: '2026-12-01', count: 18 }]);
+    expect(between).toEqual([{ day: '2026-12-01', count: 0 }]);
   });
 });

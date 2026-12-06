@@ -20,6 +20,6 @@ export class AddExternalSubmissions {
         { statusCode: 400 }
       );
     }
-    return this.store.addToDay(localDayKey(now), amount);
+    return this.store.adjustDay(localDayKey(now), amount);
   }
 }

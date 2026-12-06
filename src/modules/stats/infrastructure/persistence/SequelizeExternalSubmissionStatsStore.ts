@@ -8,23 +8,27 @@ import { ExternalSubmissionDayModel } from './ExternalSubmissionDayModel.js';
 export class SequelizeExternalSubmissionStatsStore
   implements IExternalSubmissionStatsStore
 {
-  async addToDay(day: string, amount: number): Promise<ExternalDayCount> {
-    if (!Number.isInteger(amount) || amount < 1) {
-      throw new Error('amount must be a positive integer');
+  async adjustDay(day: string, amount: number): Promise<ExternalDayCount> {
+    if (!Number.isInteger(amount) || amount === 0) {
+      throw new Error('amount must be a non-zero integer');
     }
 
     const existing = await ExternalSubmissionDayModel.findByPk(day);
-    if (existing) {
-      await existing.increment('count', { by: amount });
-      await existing.reload();
-      return { day: existing.day, count: existing.count };
+    if (!existing) {
+      if (amount < 0) {
+        return { day, count: 0 };
+      }
+      const created = await ExternalSubmissionDayModel.create({
+        day,
+        count: amount,
+      });
+      return { day: created.day, count: created.count };
     }
 
-    const created = await ExternalSubmissionDayModel.create({
-      day,
-      count: amount,
-    });
-    return { day: created.day, count: created.count };
+    const next = Math.max(0, existing.count + amount);
+    existing.count = next;
+    await existing.save();
+    return { day: existing.day, count: existing.count };
   }
 
   async getCountsBetween(

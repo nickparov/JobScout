@@ -16,7 +16,9 @@ describe('GetSubmittedWeeklyStats', () => {
     expect(result.days).toHaveLength(7);
     expect(result.days[0]!.date).toBe('2026-11-23');
     expect(result.days[6]!.date).toBe('2026-11-29');
-    expect(result.days.every((d) => d.count === 0)).toBe(true);
+    expect(result.days.every((d) => d.count === 0 && d.external === 0)).toBe(
+      true
+    );
   });
 
   it('merges SUBMITTED jobs and external day counts', async () => {
@@ -34,13 +36,14 @@ describe('GetSubmittedWeeklyStats', () => {
     });
     const job = (await repo.listAll())[0]!;
     await repo.updateStatus(job.id, JobStatus.SUBMITTED);
-    await external.addToDay(todayKey, 15);
+    await external.adjustDay(todayKey, 15);
 
     const result = await new GetSubmittedWeeklyStats(repo, external).execute(
       now
     );
     const today = result.days.find((d) => d.date === todayKey);
     expect(today?.count).toBe(16);
+    expect(today?.external).toBe(15);
   });
 
   it('adds external-only days without jobs', async () => {
@@ -48,14 +51,26 @@ describe('GetSubmittedWeeklyStats', () => {
     const external = new InMemoryExternalSubmissionStatsStore();
     const now = new Date('2026-11-29T18:00:00.000Z');
 
-    await external.addToDay('2026-11-28', 4);
-    await external.addToDay('2026-11-29', 2);
+    await external.adjustDay('2026-11-28', 4);
+    await external.adjustDay('2026-11-29', 2);
 
     const result = await new GetSubmittedWeeklyStats(repo, external).execute(
       now
     );
-    expect(result.days.find((d) => d.date === '2026-11-28')?.count).toBe(4);
-    expect(result.days.find((d) => d.date === '2026-11-29')?.count).toBe(2);
-    expect(result.days.find((d) => d.date === '2026-11-27')?.count).toBe(0);
+    expect(result.days.find((d) => d.date === '2026-11-28')).toEqual({
+      date: '2026-11-28',
+      count: 4,
+      external: 4,
+    });
+    expect(result.days.find((d) => d.date === '2026-11-29')).toEqual({
+      date: '2026-11-29',
+      count: 2,
+      external: 2,
+    });
+    expect(result.days.find((d) => d.date === '2026-11-27')).toEqual({
+      date: '2026-11-27',
+      count: 0,
+      external: 0,
+    });
   });
 });

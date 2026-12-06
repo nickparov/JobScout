@@ -19,7 +19,8 @@ flowchart TD
 
   App --> StatsR["modules/stats statsRouter\n/api/stats"]
   StatsR --> Weekly["GET /submitted-weekly"]
-  StatsR --> ExternalSubs["POST /external-submissions"]
+  StatsR --> ExtInc["POST /external-submissions/increase"]
+  StatsR --> ExtDec["POST /external-submissions/decrease"]
 
   App --> RunsR["modules/discovery runsRouter\n/api/runs"]
   RunsR --> StartDiscover["POST /discover"]
@@ -41,7 +42,8 @@ flowchart TD
 | `POST` | `/api/jobs/:id/apply` | jobs | Mark SUBMITTED |
 | `POST` | `/api/jobs/:id/unmark` | jobs | Back to PENDING |
 | `GET` | `/api/stats/submitted-weekly` | stats | Last 7 local days SUBMITTED + external counts |
-| `POST` | `/api/stats/external-submissions` | stats | Add outside-app submissions (`{ count }`) |
+| `POST` | `/api/stats/external-submissions/increase` | stats | Add outside-app submissions (`{ count }`) |
+| `POST` | `/api/stats/external-submissions/decrease` | stats | Subtract outside-app submissions (`{ count }`, floor 0) |
 | `POST` | `/api/runs/discover` | discovery | Start async Discover (`{ limit, locationMode?: CHICAGO\|US_REMOTE\|US_HYBRID }`) |
 | `GET` | `/api/runs/active/current` | discovery | Active run snapshot if any |
 | `POST` | `/api/runs/:id/cancel` | discovery | Cancel active run |

@@ -102,7 +102,7 @@ React UI + Express API against the same SQLite file:
 | **Jobs** | PENDING / SUBMITTED list (50/page); mark applied, unmark, delete |
 | **Write** | Paste a JD → generate short welcome message or cover letter (OpenAI via Vercel AI SDK) |
 | **Import** | Upload JSON URL arrays (`jobs:import-urls`) |
-| **Stats** | Bar chart of SUBMITTED + outside-app submissions for the last 7 local days; form to add today's outside count |
+| **Stats** | Bar chart of SUBMITTED + outside-app submissions for the last 7 local days; add/remove today's outside count |
 | **Discover** | Start multi-source discovery with location mode + max-new-jobs; live progress + log |
 
 **Autopilot is CLI-only** (`npm run jobs:auto-apply`) — not available in the UI/API, and not wired into Discover.

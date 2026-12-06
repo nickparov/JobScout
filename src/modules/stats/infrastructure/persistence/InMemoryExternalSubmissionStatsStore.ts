@@ -8,11 +8,15 @@ export class InMemoryExternalSubmissionStatsStore
 {
   private readonly counts = new Map<string, number>();
 
-  async addToDay(day: string, amount: number): Promise<ExternalDayCount> {
-    if (!Number.isInteger(amount) || amount < 1) {
-      throw new Error('amount must be a positive integer');
+  async adjustDay(day: string, amount: number): Promise<ExternalDayCount> {
+    if (!Number.isInteger(amount) || amount === 0) {
+      throw new Error('amount must be a non-zero integer');
     }
-    const next = (this.counts.get(day) ?? 0) + amount;
+    const previous = this.counts.get(day) ?? 0;
+    const next = Math.max(0, previous + amount);
+    if (next === 0 && !this.counts.has(day) && amount < 0) {
+      return { day, count: 0 };
+    }
     this.counts.set(day, next);
     return { day, count: next };
   }
