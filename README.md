@@ -1,8 +1,12 @@
 # JobScout
 
-**Scout jobs across public ATS and search APIs. Apply with Simplify Autopilot.**
+**Discover jobs from public ATS and search APIs. Autopilot apply is a separate Simplify MCP flow.**
 
-JobScout is a local TypeScript CLI for macOS. It discovers openings from **10 sources** (Greenhouse, Lever, Ashby, Himalayas, SmartRecruiters, Recruitee, Jobicy, Workday, Workable, Rippling), stores them in SQLite, and can submit via **Simplify Autopilot** over MCP—without driving a browser against employer sites.
+JobScout is a local TypeScript toolkit for macOS: a multi-source **discover** pipeline, a SQLite-backed **jobs board** (API + React UI), and an optional **Autopilot** CLI that talks to Simplify over MCP. Discover and Autopilot share the job store, but they are independent use cases—discovery never calls Simplify, and Autopilot does not scrape employer ATS sites or drain the discover queue.
+
+**Discover** pulls openings from **10 sources** (Greenhouse, Lever, Ashby, Himalayas, SmartRecruiters, Recruitee, Jobicy, Workday, Workable, Rippling), filters and dedupes them, and persists new eligible jobs. Run it from the CLI (`npm run discover`) or the Discover page in the UI.
+
+**Autopilot** (`npm run jobs:auto-apply`) is CLI-only: it uses Simplify MCP (`get_my_matches` / `search_jobs` → `auto_apply_to_job`) with its own search config, then upserts submit outcomes into SQLite.
 
 ![JobScout jobs board](docs/screenshots/screenshot1.png)
 
@@ -12,18 +16,18 @@ Built as a hands-on portfolio project: Clean / Hexagonal TypeScript, real multi-
 
 ## Features
 
-- Newest-first discovery with soft per-source ceilings so one board cannot dominate
+- Newest-first discovery with fair-share soft ceilings, then deepen without refetching
 - Deduplication across runs (source id, apply URL, requisition id)
 - Location / workplace filtering (configurable; defaults favor Chicago + US remote)
-- SQLite persistence with stats and company/URL exports
-- Simplify Autopilot with pacing, credit checks, and safety stop reasons
-- macOS Keychain token storage (`keytar`) for OAuth
+- SQLite persistence with a jobs board UI, stats, and company/URL exports
+- Separate Simplify Autopilot CLI with pacing, credit checks, and safety stop reasons
+- macOS Keychain token storage (`keytar`) for Autopilot OAuth
 
 ## Platform
 
 **macOS** for the CLI Autopilot path (Keychain + OAuth loopback). Requires Node.js **20 or 22**.
 
-The **jobs board** (Express API + React UI) runs locally or via Docker Compose against the same SQLite file; it does not need Simplify auth.
+Discover and the **jobs board** (Express API + React UI) run locally or via Docker Compose against the same SQLite file; they do not need Simplify auth.
 
 Autopilot also needs a **Simplify+** subscription and a public Client ID Metadata Document (CIMD) you host yourself.
 
@@ -58,15 +62,17 @@ After renaming from an older Keychain service id, run `auth:simplify -- --force`
 
 ```mermaid
 flowchart LR
-  Discover["discover 10 sources"] --> Store["SQLite jobs"]
-  Auth["auth:simplify Keychain"] --> Autopilot["jobs:auto-apply MCP"]
+  Discover["Discover: 10 ATS/search adapters"] --> Store["SQLite jobs"]
+  Board["Jobs board UI/API"] --> Store
+  Auth["auth:simplify Keychain"] --> Autopilot["Autopilot: Simplify MCP"]
   Autopilot --> Store
 ```
 
 | Path | What it does |
 | --- | --- |
-| **Discover** | HTTP adapters → filter → dedupe → SQLite. No MCP. |
-| **Autopilot** | MCP `get_my_matches` / `search_jobs` → `auto_apply_to_job`. Updates job status when applicable. |
+| **Discover** | HTTP adapters → filter → dedupe → SQLite (`PENDING`). CLI or UI. No MCP. |
+| **Jobs board** | Review/manage stored jobs, Write, Import, Stats, start Discover. No Autopilot. |
+| **Autopilot** | Separate CLI: MCP matches/search → `auto_apply_to_job`. Own config; does **not** consume discover `PENDING`. |
 
 Deeper diagrams: [discover flow](docs/mermaid-diagrams/discover/discover-flow.md) · [discover concurrency](docs/mermaid-diagrams/discover/discover-concurrency.md) · [stored data](docs/mermaid-diagrams/discover-stored-data.md) · [autopilot flow](docs/mermaid-diagrams/autopilot-flow.md) · [UI pages](docs/mermaid-diagrams/ui-pages.md) · [API endpoints](docs/mermaid-diagrams/api-endpoints.md)
 
@@ -96,9 +102,9 @@ React UI + Express API against the same SQLite file:
 | **Write** | Paste a JD → generate short welcome message or cover letter (OpenAI via Vercel AI SDK) |
 | **Import** | Upload JSON URL arrays (`jobs:import-urls`) |
 | **Stats** | Bar chart of SUBMITTED + outside-app submissions for the last 7 local days; form to add today's outside count |
-| **Ops** | Start Discover with a max-new-jobs limit; poll progress + log |
+| **Discover** | Start multi-source discovery with location mode + max-new-jobs; live progress + log |
 
-**Autopilot is CLI-only** (`npm run jobs:auto-apply`) — not available in the UI/API.
+**Autopilot is CLI-only** (`npm run jobs:auto-apply`) — not available in the UI/API, and not wired into Discover.
 
 ```bash
 # Local
@@ -114,12 +120,15 @@ docker compose up --build
 
 ```text
 src/
-  application/     # use cases, ports, services
-  domain/          # entities, enums, pure types
-  infrastructure/  # discovery adapters, MCP, Sequelize/SQLite
-  presentation/    # CLI + Express HTTP adapter
-  config/          # env + jobSearch.config.ts
-  server.ts        # jobs API entrypoint
+  platform/        # job-kernel, config, persistence, http, util
+  modules/
+    discovery/     # ATS adapters, DiscoverJobs, /api/runs
+    jobs/          # board API + IJobRepository impl
+    stats/         # weekly submitted stats
+    ai/            # Write page LLM
+    autoApply/     # Simplify Autopilot over MCP (CLI)
+  main.ts          # CLI entry
+  server.ts        # API entry
 ui/                # React + Vite jobs board
 data/              # company-boards.json; local jobs.db (gitignored)
 docs/              # setup, architecture notes, mermaid flows
@@ -136,7 +145,8 @@ docker-compose.yml # api + ui
 
 | What | Where |
 | --- | --- |
-| Keywords, location, workplace | [`src/modules/discovery/config/jobSearch.config.ts`](src/modules/discovery/config/jobSearch.config.ts) |
+| Discover keywords / location / workplace | [`src/modules/discovery/config/jobSearch.config.ts`](src/modules/discovery/config/jobSearch.config.ts) |
+| Autopilot search / title gates (separate) | [`src/modules/autoApply/config/autoApplySearch.config.ts`](src/modules/autoApply/config/autoApplySearch.config.ts) |
 | ATS board tokens / Workday sites | [`data/company-boards.json`](data/company-boards.json) |
 | Condensed career bio (Write page) | [`docs/career-description.txt`](docs/career-description.txt) |
 | OpenAI key / model for Write | `OPENAI_API_KEY`, `OPENAI_MODEL` in [`.env.example`](.env.example) |
