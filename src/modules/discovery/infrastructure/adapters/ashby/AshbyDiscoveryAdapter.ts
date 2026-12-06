@@ -4,7 +4,10 @@ import type { DiscoveredJob } from '../../../../../platform/job-kernel/domain/en
 import { JobSource } from '../../../../../platform/job-kernel/domain/enums/JobSource.js';
 import type { JobSearchCriteria } from '../../../domain/types/JobSearchCriteria.js';
 import { fetchDiscoveryJson, HttpError } from '../../http/discoveryFetch.js';
-import { sleep } from '../../../../../platform/util/sleep.js';
+import {
+  logBoardFetch,
+  sleepWithLog,
+} from '../../utils/discoveryProgress.js';
 import { isCancelError, isSkippableUnitError, logSkippedUnit } from '../../utils/adapterErrors.js';
 import { sortByPostedAtDesc } from '../../utils/sortJobs.js';
 import { mapAshbyJob, type AshbyJobDto } from './AshbyMapper.js';
@@ -41,6 +44,7 @@ export class AshbyDiscoveryAdapter implements IJobDiscoveryAdapter {
         const mapped = sortByPostedAtDesc(
           (payload.jobs ?? []).map((job) => mapAshbyJob(job, board.employerName))
         );
+        logBoardFetch(this.source, board.boardIdentifier, mapped.length);
         for (const job of mapped) {
           yield job;
         }
@@ -56,7 +60,12 @@ export class AshbyDiscoveryAdapter implements IJobDiscoveryAdapter {
         }
         throw error;
       }
-      if (delayMs > 0) await sleep(delayMs, signal);
+      if (delayMs > 0) {
+        await sleepWithLog(delayMs, signal, {
+          source: this.source,
+          unit: board.boardIdentifier,
+        });
+      }
     }
   }
 }

@@ -4,7 +4,10 @@ import type { DiscoveredJob } from '../../../../../platform/job-kernel/domain/en
 import { JobSource } from '../../../../../platform/job-kernel/domain/enums/JobSource.js';
 import type { JobSearchCriteria } from '../../../domain/types/JobSearchCriteria.js';
 import { fetchDiscoveryJson, HttpError } from '../../http/discoveryFetch.js';
-import { sleep } from '../../../../../platform/util/sleep.js';
+import {
+  logBoardFetch,
+  sleepWithLog,
+} from '../../utils/discoveryProgress.js';
 import { isCancelError, isSkippableUnitError, logSkippedUnit } from '../../utils/adapterErrors.js';
 import { sortByPostedAtDesc } from '../../utils/sortJobs.js';
 import {
@@ -60,6 +63,7 @@ export class SmartRecruitersDiscoveryAdapter implements IJobDiscoveryAdapter {
               )
               .filter((job): job is DiscoveredJob => Boolean(job))
           );
+          logBoardFetch(this.source, `${board.boardIdentifier}@${offset}`, mapped.length);
           for (const job of mapped) {
             yield job;
           }
@@ -78,9 +82,19 @@ export class SmartRecruitersDiscoveryAdapter implements IJobDiscoveryAdapter {
           }
           throw error;
         }
-        if (delayMs > 0) await sleep(delayMs, signal);
+        if (delayMs > 0) {
+          await sleepWithLog(delayMs, signal, {
+            source: this.source,
+            unit: `${board.boardIdentifier}@${offset}`,
+          });
+        }
       }
-      if (delayMs > 0) await sleep(delayMs, signal);
+      if (delayMs > 0) {
+        await sleepWithLog(delayMs, signal, {
+          source: this.source,
+          unit: board.boardIdentifier,
+        });
+      }
     }
   }
 }

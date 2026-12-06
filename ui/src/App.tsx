@@ -7,7 +7,7 @@ const NAV = [
   { to: '/write', label: 'Write' },
   { to: '/import', label: 'Import' },
   { to: '/stats', label: 'Stats' },
-  { to: '/ops', label: 'Ops' },
+  { to: '/ops', label: 'Discover' },
 ] as const;
 
 export function App() {

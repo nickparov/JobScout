@@ -1,5 +1,5 @@
 ---
-description: Portable Clean/Hexagonal/SOLID defaults for app cores; project ARCHITECTURE.md overrides
+description: Portable Clean/Hexagonal/SOLID defaults; microservice vs modular monolith; project ARCHITECTURE.md overrides
 alwaysApply: true
 ---
 
@@ -9,39 +9,66 @@ alwaysApply: true
 
 If the repo has `ARCHITECTURE.md` (or architecture docs it links), **that wins** for folder names, module map, shared-kernel shape, and exceptions. Use this rule only where the project is silent.
 
-## Default layout
+## Microservice vs modular monolith
 
-Prefer feature modules (bounded contexts) with:
+### Microservice (one deployable = one bounded context)
+
+Use a **single hexagon** — **do not** introduce `src/modules/{name}/`.
+
+```text
+domain/
+application/
+  ports/
+  useCases/{useCaseName}/
+    {UseCase}UseCase.ts
+    index.ts
+    types/
+    infrastructure/
+      controllers/
+      presenters/
+infrastructure/          # persistence, http route wiring, socket, config, vendors
+shared/                  # optional cross-cutting helpers
+composition.ts / main.ts
+```
+
+- **Do** use vertical slices per use case (`types/`, `infrastructure/controllers/`, `infrastructure/presenters/`) so delivery stays SRP even when the BC is small.
+- Request flow: controller → use case → presenter.
+- Use cases depend on **ports**; concrete DB/HTTP/socket live under `infrastructure/`; wire at the composition root.
+- “Adapter” is the *role* of an infrastructure implementation; the **folder name** is `infrastructure/` (not a parallel `adapters/` tree).
+
+### Modular monolith (one deployable, multiple aggregates/areas)
+
+Prefer `src/modules/{name}/` — one module per aggregate/area. Each module is its own hexagon with the same vertical-slice use-case shape. `create{Name}Module()` returns **`router` + every use case** that module owns. Cross-module: inject sibling modules/use cases at the composition root — no deep imports into another module’s slices.
+
+```text
+features  →  platform/kernel     allowed
+platform  →  features            forbidden
+feature A →  feature B           forbidden (except via composition DI)
+```
+
+Only **composition roots** assemble modules + platform.
+
+## Default layout (when project is silent)
 
 ```text
 domain/            # entities, value types, enums, domain errors — pure
 application/
   ports/           # interfaces the app needs
-  use-cases/       # one user intention each
-  services/        # optional multi-step app logic
-infrastructure/    # adapters: DB, HTTP clients, vendors, files
-presentation/      # HTTP/CLI/UI adapters into use cases
-wiring/            # factories that bind ports → adapters
+  useCases/        # vertical slices (see microservice layout above)
+  services/        # optional multi-step app logic (e.g. workers)
+infrastructure/    # DB, HTTP clients, vendors, files, route wiring
+shared/
+composition / main
 ```
 
 Optional shared `platform/` or kernel: cross-cutting tech + truly shared contracts only.
 
-## Dependency rule
-
-```text
-features  →  platform/kernel     allowed
-platform  →  features            forbidden
-feature A →  feature B           forbidden
-```
-
-Only **composition roots** assemble modules + platform.
-
-Within a feature, dependencies point **inward**:
+## Dependency rule (inward)
 
 - `domain` → nothing outer
-- `application` → `domain` + ports (not infrastructure/presentation)
-- `infrastructure` / `presentation` → application ports + domain
-- `wiring` → application + infrastructure (construction only)
+- `application` → `domain` + ports (not concrete infrastructure)
+- `infrastructure` → application ports + domain
+- composition → application + infrastructure (construction only)
 
 ```ts
 // ✅ use case depends on a port
@@ -56,20 +83,22 @@ import { ItemModel } from '../../infrastructure/persistence/ItemModel';
 
 ## SOLID defaults
 
-- **SRP**: one use case ≈ one action; one adapter ≈ one tech/vendor
-- **OCP**: new integration = new adapter + register in wiring; avoid editing unrelated features
+- **SRP**: one use case ≈ one action; one infrastructure adapter ≈ one tech/vendor
+- **OCP**: new integration = new infrastructure adapter + register in composition; avoid editing unrelated features
 - **ISP**: small focused ports (`IItemRepository`, not a god interface)
-- **DIP**: application code depends on ports; wiring binds implementations
+- **DIP**: application code depends on ports; composition binds implementations
 
 ## Naming (when project does not specify)
 
-- Ports: `I` + role (`IItemRepository`)
-- Adapters: tech/vendor + role (`PostgresItemRepository`, `StripeBillingAdapter`)
+- Ports: `I` + role (`IItemRepository`) or `{Role}Repo`
+- Infrastructure adapters: tech/vendor + role (`MongoItemRepo`, `StripeBillingAdapter`)
 - Use cases: verb + noun class with `execute(...)`
-- Wiring: `create<Feature>Stack` (or equivalent factory)
+- Composition: `compose{Service}` / `create{Name}Module`
 
 ## Do not
 
 - Put feature business rules in composition roots or shared platform
-- Share code between features by importing each other — extract to kernel/platform or keep a tiny pure duplicate
-- Let presentation depend on concrete infrastructure when a port would do
+- Share code between modular-monolith features by importing each other — extract to kernel/platform or keep a tiny pure duplicate
+- Let presentation/controllers depend on concrete persistence when a port would do
+- Use `src/modules/` inside a single-purpose microservice
+- Keep a top-level `adapters/` folder — use `infrastructure/` instead

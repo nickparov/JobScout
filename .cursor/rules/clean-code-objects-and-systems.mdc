@@ -1,0 +1,46 @@
+---
+description: Objects vs data structures, construction vs use, and framework-agnostic domain
+alwaysApply: true
+---
+
+# Objects, Data, and Systems
+
+Portable default for object design. For ports, wiring, and layer boundaries, follow `clean-architecture` (and project `ARCHITECTURE.md` when present).
+
+## Objects vs data structures
+
+- Objects expose behavior and hide data. Easy to add types; hard to add new behaviors.
+- Data structures expose data and have no behavior. Easy to add behaviors; hard to add new types.
+
+Procedural code is easy to add functions to and hard to add data types to. OO is the reverse. Choose deliberately.
+
+Avoid hybrids that are half object, half data structure — they leak internals and fight both styles.
+
+Law of Demeter: do not reach through objects (`user.address.zip`). Ask the object that owns the data.
+
+- DTO: public fields, no behavior — fine for transporting data.
+- Active Record: DTO plus `save`/`find`. Keep business rules in separate objects; do not mix domain logic into the record.
+
+## Separate construction from use
+
+Wire dependencies at the edge (app entry / composition root; UI providers at the app root). Runtime code receives dependencies; it does not construct them.
+
+```javascript
+// ❌ BAD
+function UserService() { this.db = new Postgres(); }
+
+// ✅ GOOD
+function UserService(db) { this.db = db; }
+```
+
+## Framework-agnostic domain
+
+Write business logic as plain functions/objects. No web-framework or UI-framework types in domain code. Wrap infrastructure (DB, APIs) behind adapters.
+
+Handle logging, auth, and caching as middleware, providers, or hooks — not inside domain functions.
+
+## Grow iteratively
+
+Start simple. Postpone caches, queues, and heavy frameworks until a real need appears. Prefer new strategies or handlers over editing a central switch.
+
+Use domain-named APIs so call sites read like the problem, not the framework.

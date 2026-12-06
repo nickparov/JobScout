@@ -35,7 +35,8 @@ modules/jobs/infrastructure → implements IJobRepository
 ### Diagrams
 
 - [docs/mermaid-diagrams/modules-dependencies.md](docs/mermaid-diagrams/modules-dependencies.md) — module dependency graph
-- [docs/mermaid-diagrams/discover-flow.md](docs/mermaid-diagrams/discover-flow.md) — discover pipeline
+- [docs/mermaid-diagrams/discover/discover-flow.md](docs/mermaid-diagrams/discover/discover-flow.md) — discover pipeline
+- [docs/mermaid-diagrams/discover/discover-concurrency.md](docs/mermaid-diagrams/discover/discover-concurrency.md) — adapter semaphore + soft ceiling
 - [docs/mermaid-diagrams/api-endpoints.md](docs/mermaid-diagrams/api-endpoints.md) — HTTP surface by module
 
 ### Extension points

@@ -1,0 +1,34 @@
+---
+description: Top-down layout, class organization, SRP, and cohesion
+alwaysApply: true
+---
+
+# Structure, Classes, and Cohesion
+
+Portable default for file and type layout. Project `ARCHITECTURE.md` wins for folder/module maps; this rule still applies inside files.
+
+## Vertical ordering
+
+Place the caller above the callee. Calls flow downward so the file reads top-to-bottom like a newspaper. Keep a function next to the one it calls.
+
+- Typical JS/TS: constants → public exports → private helpers immediately below their callers.
+- React: hooks, state, and handlers above render. Related state and logic stay together; unrelated logic goes to a custom hook or component.
+- Python: public methods first; private helpers immediately after the public method that uses them.
+
+Prefer expanding and indenting scopes clearly. Do not flatten nested structure for brevity.
+
+## Type / class organization
+
+Order members: public static constants, private statics, private instance fields, then public methods each followed by their private helpers.
+
+In JS/TS: constants first, then private fields, then methods. Prefer private or encapsulated data over public mutable fields.
+
+Keep internals private unless exposure is required. For tests, prefer non-exported helpers, package-private/protected, or a test-only export over making internals public.
+
+## Small, cohesive units
+
+Measure size by responsibility, not line count. A vague name (`Manager`, `Processor`, `Utils`) means too many jobs.
+
+A class, module, or component has one reason to change (SRP). Methods should operate on the same data. If only a few methods share some fields, extract a new class, hook, or module.
+
+Keep files small, focused, and clearly named. Favor composition and small modules over inheritance.

@@ -3,7 +3,10 @@ import type { DiscoveredJob } from '../../../../../platform/job-kernel/domain/en
 import { JobSource } from '../../../../../platform/job-kernel/domain/enums/JobSource.js';
 import type { JobSearchCriteria } from '../../../domain/types/JobSearchCriteria.js';
 import { fetchDiscoveryJson } from '../../http/discoveryFetch.js';
-import { sleep } from '../../../../../platform/util/sleep.js';
+import {
+  logBoardFetch,
+  sleepWithLog,
+} from '../../utils/discoveryProgress.js';
 import { isCancelError, isSkippableUnitError, logSkippedUnit } from '../../utils/adapterErrors.js';
 import { sortByPostedAtDesc } from '../../utils/sortJobs.js';
 import { mapWorkableJob, type WorkableJobDto } from './WorkableMapper.js';
@@ -105,6 +108,7 @@ export class WorkableDiscoveryAdapter implements IJobDiscoveryAdapter {
               .map((row) => mapWorkableJob(row))
               .filter((job): job is DiscoveredJob => Boolean(job))
           );
+          logBoardFetch(this.source, `${q.label}@page${page}`, mapped.length);
           for (const job of mapped) {
             yield job;
           }
@@ -119,7 +123,12 @@ export class WorkableDiscoveryAdapter implements IJobDiscoveryAdapter {
           throw error;
         }
 
-        if (pageDelayMs > 0) await sleep(pageDelayMs, signal);
+        if (pageDelayMs > 0) {
+          await sleepWithLog(pageDelayMs, signal, {
+            source: this.source,
+            unit: `${q.label}@page${page}`,
+          });
+        }
       }
     }
   }

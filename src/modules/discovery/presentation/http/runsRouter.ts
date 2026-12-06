@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
+import { logger } from '../../../../platform/logging/logger.js';
 import type { DiscoverJobs } from '../../application/use-cases/DiscoverJobs.js';
 import {
   applyDiscoveryLocationMode,
@@ -7,6 +8,7 @@ import {
 } from '../../domain/types/DiscoveryLocationMode.js';
 import type { JobSearchCriteria } from '../../domain/types/JobSearchCriteria.js';
 import type { DiscoverRunRegistry } from '../../infrastructure/runs/DiscoverRunRegistry.js';
+import { setDiscoveryProgressSink } from '../../infrastructure/utils/discoveryProgress.js';
 
 export interface RunsRouterDeps {
   discoverRuns: DiscoverRunRegistry;
@@ -62,6 +64,9 @@ export function createRunsRouter(deps: RunsRouterDeps): Router {
         res.status(202).json({ id: runId });
 
         void (async () => {
+          setDiscoveryProgressSink((line) => {
+            void deps.discoverRuns.append(runId, line);
+          });
           try {
             await deps.discoverRuns.append(
               runId,
@@ -91,10 +96,16 @@ export function createRunsRouter(deps: RunsRouterDeps): Router {
               runStatus: result.runStatus,
             });
           } catch (error) {
+            logger.error(
+              { err: error instanceof Error ? error.message : String(error) },
+              'Discover run failed'
+            );
             await deps.discoverRuns.fail(
               runId,
               error instanceof Error ? error.message : String(error)
             );
+          } finally {
+            setDiscoveryProgressSink(undefined);
           }
         })();
       } catch (error) {

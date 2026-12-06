@@ -1,24 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  cancelDiscoverRun,
   fetchActiveDiscoverRun,
   fetchDiscoverRun,
   startDiscoverRun,
   type DiscoveryLocationMode,
   type DiscoverRunSnapshot,
 } from "../../api";
+import { DiscoverRunPanel } from "./components/DiscoverRunPanel";
+import { LocationModePicker } from "./components/LocationModePicker";
 
 const POLL_MS = 1000;
 const DISCOVER_RUN_KEY = "jobscout.ops.discoverRunId";
 const LOCATION_MODE_KEY = "jobscout.ops.locationMode";
-
-const LOCATION_MODE_OPTIONS: Array<{
-  value: DiscoveryLocationMode;
-  label: string;
-}> = [
-  { value: "CHICAGO", label: "Chicago aimed" },
-  { value: "US_REMOTE", label: "US remote roles only" },
-  { value: "US_HYBRID", label: "Hybrid US roles only" },
-];
+const TARGET_LIMIT_KEY = "jobscout.ops.discoverTargetLimit";
 
 function readStoredLocationMode(): DiscoveryLocationMode {
   const stored = sessionStorage.getItem(LOCATION_MODE_KEY);
@@ -32,15 +27,25 @@ function readStoredLocationMode(): DiscoveryLocationMode {
   return "CHICAGO";
 }
 
+function readStoredTargetLimit(): number | undefined {
+  const raw = sessionStorage.getItem(TARGET_LIMIT_KEY);
+  if (!raw) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
 export function OpsPage() {
   const [limit, setLimit] = useState(50);
   const [locationMode, setLocationMode] = useState<DiscoveryLocationMode>(
     readStoredLocationMode
   );
   const [run, setRun] = useState<DiscoverRunSnapshot | null>(null);
+  const [targetLimit, setTargetLimit] = useState<number | undefined>(
+    readStoredTargetLimit
+  );
   const [starting, setStarting] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const logRef = useRef<HTMLPreElement>(null);
   const runId = run?.id;
 
   useEffect(() => {
@@ -67,6 +72,12 @@ export function OpsPage() {
   }, [locationMode]);
 
   useEffect(() => {
+    if (targetLimit !== undefined) {
+      sessionStorage.setItem(TARGET_LIMIT_KEY, String(targetLimit));
+    }
+  }, [targetLimit]);
+
+  useEffect(() => {
     if (!runId || (run?.status !== "running" && run?.status !== "cancelling")) {
       return;
     }
@@ -80,17 +91,13 @@ export function OpsPage() {
     return () => window.clearInterval(timer);
   }, [runId, run?.status]);
 
-  useEffect(() => {
-    const el = logRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [run?.log.length]);
-
   async function handleStart() {
     setStarting(true);
     setError(null);
     try {
       const { id } = await startDiscoverRun(limit, locationMode);
       sessionStorage.setItem(DISCOVER_RUN_KEY, id);
+      setTargetLimit(limit);
       const snapshot = await fetchDiscoverRun(id);
       setRun(snapshot);
     } catch (err) {
@@ -100,78 +107,98 @@ export function OpsPage() {
     }
   }
 
+  async function handleStop() {
+    if (!runId || run?.status !== "running") return;
+    setStopping(true);
+    setError(null);
+    try {
+      const snapshot = await cancelDiscoverRun(runId);
+      setRun(snapshot);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to stop discover");
+    } finally {
+      setStopping(false);
+    }
+  }
+
   const busy =
     starting || run?.status === "running" || run?.status === "cancelling";
+  const canStop = run?.status === "running" && !stopping;
 
   return (
     <div className="ops-page">
-      <h2 className="import-title">Operations</h2>
-      <p className="import-help">
-        Run multi-source discovery from the UI. Autopilot stays CLI-only:{" "}
-        <code>npm run jobs:auto-apply</code>.
-      </p>
+      <header className="ops-page-header">
+        <h2 className="import-title">Discover</h2>
+        <p className="import-help">
+          Pull new eligible jobs from every board source. Autopilot stays
+          CLI-only: <code>npm run jobs:auto-apply</code>.
+        </p>
+      </header>
 
-      <section className="ops-section">
-        <h3 className="ops-section-title">Discover</h3>
-        <div className="ops-form">
-          <label className="ops-label" htmlFor="discover-location-mode">
-            Location mode
-          </label>
-          <select
-            id="discover-location-mode"
-            value={locationMode}
-            disabled={busy}
-            onChange={(e) =>
-              setLocationMode(e.target.value as DiscoveryLocationMode)
-            }
-          >
-            {LOCATION_MODE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <label className="ops-label" htmlFor="discover-limit">
-            Max new jobs
-          </label>
-          <input
-            id="discover-limit"
-            type="number"
-            min={1}
-            max={5000}
-            value={limit}
-            disabled={busy}
-            onChange={(e) => setLimit(Number(e.target.value) || 1)}
-          />
-          <button
-            type="button"
-            className="primary"
-            disabled={busy || limit < 1}
-            onClick={() => void handleStart()}
-          >
-            {busy ? "Discovering…" : "Start Discover"}
-          </button>
-        </div>
+      <section className="ops-setup-panel">
+        <LocationModePicker
+          value={locationMode}
+          disabled={busy}
+          onChange={setLocationMode}
+        />
 
-        {error ? <div className="error">{error}</div> : null}
-
-        {run ? (
-          <div className="ops-progress">
-            <div className="ops-status-row">
-              <span className={`status status-${run.status}`}>
-                {run.status}
-              </span>
-              <span className="muted">
-                inserted {run.counters.inserted}
-                {run.resultStatus ? ` · ${run.resultStatus}` : ""}
-              </span>
-            </div>
-            <pre className="ops-log" ref={logRef}>
-              {run.log.join("\n")}
-            </pre>
+        <div className="ops-setup-row">
+          <div className="ops-field">
+            <label className="ops-field-label" htmlFor="discover-limit">
+              Max new jobs
+            </label>
+            <input
+              id="discover-limit"
+              type="number"
+              min={1}
+              max={5000}
+              value={limit}
+              disabled={busy}
+              onChange={(e) => setLimit(Number(e.target.value) || 1)}
+            />
+            <p className="ops-field-hint muted">
+              Stop once this many new jobs are inserted.
+            </p>
           </div>
-        ) : null}
+
+          <div className="ops-actions">
+            <button
+              type="button"
+              className="primary ops-start-btn"
+              disabled={busy || limit < 1}
+              onClick={() => void handleStart()}
+            >
+              {starting
+                ? "Starting…"
+                : busy
+                  ? "Discovering…"
+                  : "Start discover"}
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={!canStop}
+              onClick={() => void handleStop()}
+            >
+              {run?.status === "cancelling" || stopping ? "Stopping…" : "Stop"}
+            </button>
+          </div>
+        </div>
       </section>
+
+      {error ? <div className="error">{error}</div> : null}
+
+      {run ? (
+        <DiscoverRunPanel run={run} targetLimit={targetLimit} />
+      ) : (
+        <div className="ops-empty">
+          <p className="ops-empty-title">No run yet</p>
+          <p className="muted">
+            Choose a location focus and start discover to watch live progress
+            here.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

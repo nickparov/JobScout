@@ -3,7 +3,10 @@ import type { DiscoveredJob } from '../../../../../platform/job-kernel/domain/en
 import { JobSource } from '../../../../../platform/job-kernel/domain/enums/JobSource.js';
 import type { JobSearchCriteria } from '../../../domain/types/JobSearchCriteria.js';
 import { fetchDiscoveryJson } from '../../http/discoveryFetch.js';
-import { sleep } from '../../../../../platform/util/sleep.js';
+import {
+  logBoardFetch,
+  sleepWithLog,
+} from '../../utils/discoveryProgress.js';
 import { isCancelError, isSkippableUnitError, logSkippedUnit } from '../../utils/adapterErrors.js';
 import { sortByPostedAtDesc } from '../../utils/sortJobs.js';
 import { mapHimalayasJob, type HimalayasJobDto } from './HimalayasMapper.js';
@@ -75,6 +78,7 @@ export class HimalayasDiscoveryAdapter implements IJobDiscoveryAdapter {
               .map((row) => mapHimalayasJob(row))
               .filter((job): job is DiscoveredJob => Boolean(job?.externalId))
           );
+          logBoardFetch(this.source, `search:${keyword}@${page}`, mapped.length);
 
           for (const job of mapped) {
             if (!job.externalId || seen.has(job.externalId)) continue;
@@ -90,7 +94,12 @@ export class HimalayasDiscoveryAdapter implements IJobDiscoveryAdapter {
           throw error;
         }
 
-        if (pageDelayMs > 0) await sleep(pageDelayMs, signal);
+        if (pageDelayMs > 0) {
+          await sleepWithLog(pageDelayMs, signal, {
+            source: this.source,
+            unit: `search:${keyword}@${page}`,
+          });
+        }
       }
     }
   }
@@ -124,6 +133,7 @@ export class HimalayasDiscoveryAdapter implements IJobDiscoveryAdapter {
             .map((row) => mapHimalayasJob(row))
             .filter((job): job is DiscoveredJob => Boolean(job?.externalId))
         );
+        logBoardFetch(this.source, `browse@${page}`, mapped.length);
 
         for (const job of mapped) {
           if (!job.externalId || seen.has(job.externalId)) continue;
@@ -142,7 +152,12 @@ export class HimalayasDiscoveryAdapter implements IJobDiscoveryAdapter {
         throw error;
       }
 
-      if (pageDelayMs > 0) await sleep(pageDelayMs, signal);
+      if (pageDelayMs > 0) {
+        await sleepWithLog(pageDelayMs, signal, {
+          source: this.source,
+          unit: `browse@${page}`,
+        });
+      }
     }
   }
 }

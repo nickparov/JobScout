@@ -12,9 +12,21 @@ import type {
   DiscoverySourceStats,
 } from '../../domain/types/DiscoveryResult.js';
 import type { JobSearchCriteria } from '../../domain/types/JobSearchCriteria.js';
+import { reportDiscoveryProgress } from '../../infrastructure/utils/discoveryProgress.js';
 import type { IJobDiscoveryAdapter } from '../ports/IJobDiscoveryAdapter.js';
 import { JobDeduplicationService } from './JobDeduplicationService.js';
 import { JobFilteringService } from './JobFilteringService.js';
+
+const HEARTBEAT_EVERY = 50;
+
+export type AdapterStopReason =
+  | 'exhausted'
+  | 'soft_ceiling'
+  | 'zero_insert_cap'
+  | 'target'
+  | 'cancelled'
+  | 'error'
+  | 'persist_failed';
 
 export interface DiscoverOptions {
   criteria: JobSearchCriteria;
@@ -23,7 +35,16 @@ export interface DiscoverOptions {
   persist?: boolean;
   adapterConcurrency?: number;
   onJob?: (job: DiscoveredJob & { status: JobStatus; filterReason: string }) => void;
+  onProgress?: (line: string) => void;
 }
+
+type DrainMode = 'fair' | 'deepen';
+
+type AdapterSession = {
+  adapter: IJobDiscoveryAdapter;
+  iterator: AsyncIterator<DiscoveredJob>;
+  stopReason: AdapterStopReason | undefined;
+};
 
 function assignStatus(job: DiscoveredJob, decision: 'ACCEPT' | 'NEEDS_REVIEW'): JobStatus {
   if (decision === 'NEEDS_REVIEW') return JobStatus.NEEDS_REVIEW;
@@ -55,6 +76,11 @@ export class JobDiscoveryService {
   ) {}
 
   async discover(options: DiscoverOptions): Promise<DiscoveryResult> {
+    const progress = (line: string) => {
+      reportDiscoveryProgress(line);
+      options.onProgress?.(line);
+    };
+
     const selected = options.source
       ? this.adapters.filter((a) => a.source === options.source)
       : [...this.adapters];
@@ -101,43 +127,125 @@ export class JobDiscoveryService {
       inserted: 0,
       targetMet: false,
       cancelled: false,
-      softCeilingEnabled: true,
       eligibleBySource: new Map<string, number>(),
     };
 
-    const runAdapter = async (adapter: IJobDiscoveryAdapter): Promise<void> => {
+    // One discover() per adapter for the whole run — deepen continues these iterators.
+    const sessions = new Map<JobSource, AdapterSession>();
+    for (const adapter of selected) {
+      const iterable = adapter.discover(criteria, options.signal);
+      sessions.set(adapter.source, {
+        adapter,
+        iterator: iterable[Symbol.asyncIterator](),
+        stopReason: undefined,
+      });
+    }
+
+    progress(
+      `Discover start adapters=${selected.length} concurrency=${concurrency} softCeiling=${softCeiling} maxNew=${maxResults}`
+    );
+
+    const drainSession = async (
+      session: AdapterSession,
+      mode: DrainMode
+    ): Promise<void> => {
+      const { adapter } = session;
       const stats = result.bySource[adapter.source]!;
+      let filteredLocal = 0;
+      const retrievedAtStart = stats.retrieved;
+      const duplicatesAtStart = stats.duplicates;
+      const insertedAtStart = stats.inserted;
+      const rediscoveredAtStart = stats.rediscovered;
+      const fairShare = mode === 'fair';
+
       try {
-        for await (const job of adapter.discover(criteria, options.signal)) {
+        while (true) {
           if (options.signal?.aborted || state.cancelled) {
             state.cancelled = true;
+            session.stopReason = 'cancelled';
+            progress(`Cancel observed adapter=${adapter.source}`);
             break;
           }
-          if (state.targetMet) break;
+          if (state.targetMet) {
+            session.stopReason = 'target';
+            break;
+          }
 
-          if (state.softCeilingEnabled) {
+          if (fairShare) {
             const contributed = state.eligibleBySource.get(adapter.source) ?? 0;
-            if (contributed >= softCeiling) break;
-            // Stop draining zero-insert sources during fair-share pass.
+            if (contributed >= softCeiling) {
+              session.stopReason = 'soft_ceiling';
+              progress(
+                `Adapter ${adapter.source} soft-stop: softCeiling=${softCeiling} inserts=${contributed}`
+              );
+              break;
+            }
             if (contributed === 0 && stats.retrieved >= retrieveCapWithoutInsert) {
+              session.stopReason = 'zero_insert_cap';
+              progress(
+                `Adapter ${adapter.source} soft-stop: retrieved=${stats.retrieved} with 0 inserts (cap=${retrieveCapWithoutInsert})`
+              );
               break;
             }
           }
 
+          let next: IteratorResult<DiscoveredJob>;
+          try {
+            next = await session.iterator.next();
+          } catch (error) {
+            if (
+              options.signal?.aborted ||
+              error instanceof AbortedError ||
+              (error instanceof DiscoveryError && error.code === DiscoveryErrorCode.CANCELLED)
+            ) {
+              state.cancelled = true;
+              session.stopReason = 'cancelled';
+              progress(`Cancel observed adapter=${adapter.source}`);
+              return;
+            }
+            const message =
+              error instanceof DiscoveryError
+                ? `${error.code}: ${error.message}`
+                : error instanceof Error
+                  ? error.message
+                  : String(error);
+            stats.errors.push(message);
+            result.errors.push(`[${adapter.source}] ${message}`);
+            session.stopReason = 'error';
+            return;
+          }
+
+          if (next.done) {
+            session.stopReason = 'exhausted';
+            break;
+          }
+
+          const job = next.value;
           stats.retrieved += 1;
           result.recordsRetrieved += 1;
 
           if (this.deduplicationService.isDuplicate(job)) {
             stats.duplicates += 1;
             result.duplicates += 1;
+            if (result.recordsRetrieved % HEARTBEAT_EVERY === 0) {
+              progress(
+                `Heartbeat retrieved=${result.recordsRetrieved} inserted=${result.inserted} filtered=${result.filteredOut} duplicates=${result.duplicates}`
+              );
+            }
             continue;
           }
 
           const outcome = this.filteringService.evaluate(job, criteria);
           if (outcome.decision === 'REJECT') {
+            filteredLocal += 1;
             result.filteredOut += 1;
             if (outcome.reason === 'previously_applied') {
               result.previouslyApplied += 1;
+            }
+            if (result.recordsRetrieved % HEARTBEAT_EVERY === 0) {
+              progress(
+                `Heartbeat retrieved=${result.recordsRetrieved} inserted=${result.inserted} filtered=${result.filteredOut} duplicates=${result.duplicates}`
+              );
             }
             continue;
           }
@@ -166,6 +274,7 @@ export class JobDiscoveryService {
                 error instanceof Error ? error.message : String(error);
               stats.errors.push(`persist failed: ${message}`);
               result.errors.push(`[${adapter.source}] persist failed: ${message}`);
+              session.stopReason = 'persist_failed';
               break;
             }
           }
@@ -203,64 +312,74 @@ export class JobDiscoveryService {
 
           if (result.inserted >= maxResults) {
             state.targetMet = true;
+            session.stopReason = 'target';
+            progress(`Target met inserted=${result.inserted}/${maxResults}`);
             break;
           }
+
+          if (result.recordsRetrieved % HEARTBEAT_EVERY === 0) {
+            progress(
+              `Heartbeat retrieved=${result.recordsRetrieved} inserted=${result.inserted} filtered=${result.filteredOut} duplicates=${result.duplicates}`
+            );
+          }
         }
-      } catch (error) {
-        if (
-          options.signal?.aborted ||
-          error instanceof AbortedError ||
-          (error instanceof DiscoveryError && error.code === DiscoveryErrorCode.CANCELLED)
-        ) {
-          state.cancelled = true;
-          return;
-        }
-        const message =
-          error instanceof DiscoveryError
-            ? `${error.code}: ${error.message}`
-            : error instanceof Error
-              ? error.message
-              : String(error);
-        stats.errors.push(message);
-        result.errors.push(`[${adapter.source}] ${message}`);
+      } finally {
+        const passRetrieved = stats.retrieved - retrievedAtStart;
+        const passDuplicates = stats.duplicates - duplicatesAtStart;
+        const passInserted = stats.inserted - insertedAtStart;
+        const passRediscovered = stats.rediscovered - rediscoveredAtStart;
+        const reason = session.stopReason ?? 'exhausted';
+        progress(
+          `Adapter ${adapter.source} ${mode} done reason=${reason} retrieved=${passRetrieved} duplicates=${passDuplicates} filtered=${filteredLocal} inserted=${passInserted} rediscovered=${passRediscovered}`
+        );
       }
     };
 
     const semaphore = new Semaphore(concurrency);
-    await Promise.all(
-      selected.map(async (adapter) => {
-        const release = await semaphore.acquire();
-        try {
-          await runAdapter(adapter);
-        } finally {
-          release();
+
+    const runWithSemaphore = async (
+      session: AdapterSession,
+      mode: DrainMode
+    ): Promise<void> => {
+      const source = session.adapter.source;
+      progress(`Semaphore wait adapter=${source} mode=${mode}`);
+      let release: (() => void) | undefined;
+      try {
+        release = await semaphore.acquire(options.signal);
+      } catch (error) {
+        if (error instanceof AbortedError || options.signal?.aborted) {
+          state.cancelled = true;
+          session.stopReason = 'cancelled';
+          progress(`Semaphore acquire cancelled adapter=${source}`);
+          return;
         }
-      })
+        throw error;
+      }
+      progress(`Semaphore acquired adapter=${source} mode=${mode}`);
+      try {
+        await drainSession(session, mode);
+      } finally {
+        release();
+        progress(`Semaphore released adapter=${source}`);
+      }
+    };
+
+    // Wave 1 — fair-share
+    await Promise.all(
+      [...sessions.values()].map((session) => runWithSemaphore(session, 'fair'))
     );
 
-    // Rebalance: lift soft ceiling if target unmet and adapters may have more.
-    if (
-      !state.targetMet &&
-      !state.cancelled &&
-      result.inserted < maxResults &&
-      state.softCeilingEnabled
-    ) {
-      state.softCeilingEnabled = false;
-      const toResume = selected.filter((adapter) => {
-        const contributed = state.eligibleBySource.get(adapter.source) ?? 0;
-        return contributed >= softCeiling;
-      });
+    // Deepen — continue held iterators with caps lifted (no refetch / no second discover())
+    if (!state.targetMet && !state.cancelled && result.inserted < maxResults) {
+      const toResume = [...sessions.values()].filter(
+        (s) =>
+          s.stopReason === 'soft_ceiling' || s.stopReason === 'zero_insert_cap'
+      );
       if (toResume.length > 0) {
-        await Promise.all(
-          toResume.map(async (adapter) => {
-            const release = await semaphore.acquire();
-            try {
-              await runAdapter(adapter);
-            } finally {
-              release();
-            }
-          })
+        progress(
+          `Deepen continue adapters=${toResume.map((s) => s.adapter.source).join(',')}`
         );
+        await Promise.all(toResume.map((session) => runWithSemaphore(session, 'deepen')));
       }
     }
 
@@ -281,6 +400,10 @@ export class JobDiscoveryService {
         `Target of ${maxResults} unique new eligible jobs not reached (got ${result.inserted}).`
       );
     }
+
+    progress(
+      `Discover finished status=${runStatus} retrieved=${result.recordsRetrieved} inserted=${result.inserted} filtered=${result.filteredOut} duplicates=${result.duplicates}`
+    );
 
     return result;
   }

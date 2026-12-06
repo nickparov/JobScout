@@ -3,6 +3,7 @@ import { logger } from '../../../../platform/logging/logger.js';
 import { DiscoveryErrorCode } from '../../domain/enums/DiscoveryErrorCode.js';
 import { DiscoveryError } from '../../domain/errors/DiscoveryError.js';
 import { HttpError } from '../http/discoveryFetch.js';
+import { appendDiscoveryProgress } from './discoveryProgress.js';
 
 export function isCancelError(error: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted) return true;
@@ -36,4 +37,5 @@ export function logSkippedUnit(
   const message =
     error instanceof Error ? error.message : String(error);
   logger.warn({ source, unit, err: message }, 'Skipping discovery unit after error');
+  appendDiscoveryProgress(`skip ${source} unit=${unit}: ${message}`);
 }

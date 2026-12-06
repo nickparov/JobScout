@@ -4,7 +4,10 @@ import type { DiscoveredJob } from '../../../../../platform/job-kernel/domain/en
 import { JobSource } from '../../../../../platform/job-kernel/domain/enums/JobSource.js';
 import type { JobSearchCriteria } from '../../../domain/types/JobSearchCriteria.js';
 import { fetchDiscoveryJson, HttpError } from '../../http/discoveryFetch.js';
-import { sleep } from '../../../../../platform/util/sleep.js';
+import {
+  logBoardFetch,
+  sleepWithLog,
+} from '../../utils/discoveryProgress.js';
 import { isCancelError, isSkippableUnitError, logSkippedUnit } from '../../utils/adapterErrors.js';
 import { sortByPostedAtDesc } from '../../utils/sortJobs.js';
 import {
@@ -124,7 +127,12 @@ export class WorkdayDiscoveryAdapter implements IJobDiscoveryAdapter {
           }
 
           if (postings.length < PAGE_SIZE) break;
-          if (delayMs > 0) await sleep(delayMs, signal);
+          if (delayMs > 0) {
+            await sleepWithLog(delayMs, signal, {
+              source: this.source,
+              unit: `${tenant}@page${page}`,
+            });
+          }
         }
       } catch (error) {
         if (isCancelError(error, signal)) throw error;
@@ -139,11 +147,17 @@ export class WorkdayDiscoveryAdapter implements IJobDiscoveryAdapter {
         throw error;
       }
 
+      logBoardFetch(this.source, tenant, collected.length);
       for (const job of sortByPostedAtDesc(collected)) {
         yield job;
       }
 
-      if (delayMs > 0) await sleep(delayMs, signal);
+      if (delayMs > 0) {
+        await sleepWithLog(delayMs, signal, {
+          source: this.source,
+          unit: tenant,
+        });
+      }
     }
   }
 }

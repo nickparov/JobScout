@@ -1,0 +1,39 @@
+---
+description: Prefer short high-level comments that cut cognitive load — intent in ≤2 lines
+alwaysApply: true
+---
+
+# High-Level Comments
+
+Portable default. If project docs conflict on *where* comments belong structurally, follow those; this rule still governs comment style.
+
+Add brief comments that explain **intent and role**, not what the next line of code already says. A reader should grasp the high-level purpose from **at most ~2 lines** of comment before diving into details.
+
+## Where they belong
+
+- Module / file entry points (composition roots, public factories, page/hooks)
+- Non-obvious orchestration (why this order, what side effect runs async)
+- Ports, adapters, and public APIs when the name alone is not enough
+- Tricky domain rules or invariants that are easy to miss
+
+## Style
+
+- Prefer one or two short sentences above a block, class, or function
+- Say *what this unit is for* and *how it fits*, not a line-by-line narration
+- Skip comments that restate identifiers (`// create the user` above `createUser`)
+- Do not write essay comments, TODOs as design docs, or outdated commentary
+
+```typescript
+// ❌ BAD — narrates the obvious
+// Loop through items and update each one
+for (const item of items) {
+  await update(item);
+}
+
+// ✅ GOOD — high-level intent in ≤2 lines
+// Patch only rows already on screen from the live update stream.
+// Unknown ids are ignored so we never refetch the whole page.
+setItems((current) => current.map(...));
+```
+
+When editing existing code, leave or add these high-level comments where they reduce load; remove comments that no longer match the code.

@@ -4,7 +4,10 @@ import type { DiscoveredJob } from '../../../../../platform/job-kernel/domain/en
 import { JobSource } from '../../../../../platform/job-kernel/domain/enums/JobSource.js';
 import type { JobSearchCriteria } from '../../../domain/types/JobSearchCriteria.js';
 import { fetchDiscoveryJson, HttpError } from '../../http/discoveryFetch.js';
-import { sleep } from '../../../../../platform/util/sleep.js';
+import {
+  logBoardFetch,
+  sleepWithLog,
+} from '../../utils/discoveryProgress.js';
 import { isCancelError, isSkippableUnitError, logSkippedUnit } from '../../utils/adapterErrors.js';
 import { sortByPostedAtDesc } from '../../utils/sortJobs.js';
 import { mapRipplingJob, type RipplingJobDto } from './RipplingMapper.js';
@@ -64,7 +67,12 @@ export class RipplingDiscoveryAdapter implements IJobDiscoveryAdapter {
           }
 
           page += 1;
-          if (delayMs > 0) await sleep(delayMs, signal);
+          if (delayMs > 0) {
+            await sleepWithLog(delayMs, signal, {
+              source: this.source,
+              unit: `${board.boardIdentifier}@page${page}`,
+            });
+          }
         }
       } catch (error) {
         if (isCancelError(error, signal)) throw error;
@@ -79,11 +87,17 @@ export class RipplingDiscoveryAdapter implements IJobDiscoveryAdapter {
         throw error;
       }
 
+      logBoardFetch(this.source, board.boardIdentifier, collected.length);
       for (const job of sortByPostedAtDesc(collected)) {
         yield job;
       }
 
-      if (delayMs > 0) await sleep(delayMs, signal);
+      if (delayMs > 0) {
+        await sleepWithLog(delayMs, signal, {
+          source: this.source,
+          unit: board.boardIdentifier,
+        });
+      }
     }
   }
 }

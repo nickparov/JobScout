@@ -1,0 +1,50 @@
+---
+description: Function design, naming, CQS, immutability, and errors
+alwaysApply: true
+---
+
+# Functions, Naming, and Errors
+
+Portable default for readability. Preserve existing behavior. Prefer clarity over micro-optimizations; only optimize when it does not reduce clarity.
+
+## Naming
+
+- Names say what the data is and why it exists — purpose, not implementation (`DayDate`, not `SerialDate`).
+- Avoid vague names: `util`, `data`, `handle`, `info`, `Manager`, `Processor`, `Handler`.
+- Hungarian suffixes (`userStr`, `countNum`, `isValidBool`, `itemsArr`) only when the file already uses them consistently.
+- Function names: verb-based. Never Hungarian suffixes on functions (`processUserData()`, not `processUserDataFn()`).
+
+## Single-argument shapes
+
+Use one of these shapes. Do not mutate the input by reference and return nothing.
+
+```javascript
+function fileExists(path) {}                 // question → boolean
+function openFile(path) {}                   // transform → new value
+function recordPasswordFailure(attempts) {}  // event → no return
+
+// ❌ BAD — mutate by reference
+function includeSetupPageInto(pageText) { pageText.append(setup); }
+
+// ✅ GOOD
+function withSetupPage(pageText) { return pageText + setup; }
+```
+
+## Command–Query Separation
+
+A function either does something or answers something, never both.
+
+- Command: changes state, returns nothing — `saveUser(user)`
+- Query: returns data, does not change state — `getUserById(id)`
+
+Do not mutate input and also return data.
+
+## Immutability
+
+Do not mutate inputs. Return new values (`plusDays()`, not mutating `addDays()`).
+
+## Errors and nulls
+
+- Prefer exceptions (or language-idiomatic error types) over error codes returned alongside success values.
+- Do not return or pass `null`/`None` unless an external API requires it. Prefer safe defaults or wrappers.
+- Encapsulate third-party APIs behind an adapter so null/error handling has one place to change.

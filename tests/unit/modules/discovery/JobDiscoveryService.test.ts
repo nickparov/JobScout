@@ -54,6 +54,39 @@ function makeJob(
 }
 
 describe('JobDiscoveryService', () => {
+  it('emits summarized progress for semaphore and adapter finish', async () => {
+    const jobs = [
+      makeJob(JobSource.GREENHOUSE, {
+        title: 'Frontend Engineer',
+        company: 'A',
+        externalId: 'p-1',
+      }),
+    ];
+    const lines: string[] = [];
+    const service = new JobDiscoveryService(
+      [new FakeAdapter(JobSource.GREENHOUSE, jobs)],
+      new InMemoryJobRepository(),
+      new JobFilteringService(),
+      new JobDeduplicationService()
+    );
+
+    await service.discover({
+      criteria: { ...criteria, maxResults: 5 },
+      persist: true,
+      adapterConcurrency: 1,
+      onProgress: (line) => lines.push(line),
+    });
+
+    expect(lines.some((l) => l.includes('Semaphore wait adapter=GREENHOUSE'))).toBe(
+      true
+    );
+    expect(lines.some((l) => l.includes('Semaphore acquired adapter=GREENHOUSE'))).toBe(
+      true
+    );
+    expect(lines.some((l) => /Adapter GREENHOUSE \w+ done/.test(l))).toBe(true);
+    expect(lines.some((l) => l.includes('Discover finished'))).toBe(true);
+  });
+
   it('fans out across adapters and caps newly inserted jobs', async () => {
     const jobs: DiscoveredJob[] = [
       makeJob(JobSource.GREENHOUSE, {
@@ -187,7 +220,7 @@ describe('JobDiscoveryService', () => {
     expect(stored[0]?.status).toBe(JobStatus.NEEDS_REVIEW);
   });
 
-  it('stops zero-insert sources at soft retrieve cap', async () => {
+  it('soft-stops zero-insert sources at retrieve cap then deepens the same iterator', async () => {
     const many: DiscoveredJob[] = Array.from({ length: 250 }, (_, i) =>
       makeJob(JobSource.SMARTRECRUITERS, {
         title: 'Unrelated Title',
@@ -197,19 +230,18 @@ describe('JobDiscoveryService', () => {
         workplaceType: 'REMOTE',
       })
     );
-    // maxResults 50 → softCeiling with 1 adapter = 50; retrieve cap = max(100, 2000)=2000
-    // With 1 adapter softCeiling is high. Use 2 adapters so softCeiling is smaller.
     const filler = makeJob(JobSource.GREENHOUSE, {
       title: 'Frontend Engineer',
       company: 'Fill',
       externalId: 'gh-1',
     });
 
+    const lines: string[] = [];
+    const srAdapter = new FakeAdapter(JobSource.SMARTRECRUITERS, many);
+    const discoverSpy = vi.spyOn(srAdapter, 'discover');
+
     const service = new JobDiscoveryService(
-      [
-        new FakeAdapter(JobSource.SMARTRECRUITERS, many),
-        new FakeAdapter(JobSource.GREENHOUSE, [filler]),
-      ],
+      [srAdapter, new FakeAdapter(JobSource.GREENHOUSE, [filler])],
       new InMemoryJobRepository(),
       new JobFilteringService(),
       new JobDeduplicationService()
@@ -220,10 +252,73 @@ describe('JobDiscoveryService', () => {
       criteria: { ...criteria, maxResults: 10 },
       persist: true,
       adapterConcurrency: 2,
+      onProgress: (line) => lines.push(line),
     });
 
     expect(result.bySource.SMARTRECRUITERS?.inserted).toBe(0);
-    expect(result.bySource.SMARTRECRUITERS?.retrieved ?? 0).toBeLessThanOrEqual(200);
+    expect(
+      lines.some((l) =>
+        l.includes('SMARTRECRUITERS soft-stop: retrieved=200 with 0 inserts')
+      )
+    ).toBe(true);
+    expect(lines.some((l) => l.includes('Deepen continue adapters='))).toBe(true);
+    // Deepen continues the held iterator — full stream drained, no second discover().
+    expect(result.bySource.SMARTRECRUITERS?.retrieved).toBe(250);
+    expect(discoverSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('deepens past zero-insert cap to insert a later eligible job without re-calling discover', async () => {
+    const rejects: DiscoveredJob[] = Array.from({ length: 100 }, (_, i) =>
+      makeJob(JobSource.GREENHOUSE, {
+        title: 'Unrelated Title',
+        company: `Bad${i}`,
+        externalId: `bad-${i}`,
+        location: 'Europe',
+        workplaceType: 'REMOTE',
+      })
+    );
+    const winner = makeJob(JobSource.GREENHOUSE, {
+      title: 'Frontend Engineer',
+      company: 'Good',
+      externalId: 'good-1',
+    });
+    const adapter = new FakeAdapter(JobSource.GREENHOUSE, [...rejects, winner]);
+    const discoverSpy = vi.spyOn(adapter, 'discover');
+    const lines: string[] = [];
+
+    // Second adapter so softCeiling=1 and retrieveCap=100 (not softCeiling=maxResults).
+    const fillerAdapter = new FakeAdapter(JobSource.LEVER, [
+      makeJob(JobSource.LEVER, {
+        title: 'Unrelated Title',
+        company: 'L',
+        externalId: 'lever-bad',
+        location: 'Europe',
+        workplaceType: 'REMOTE',
+      }),
+    ]);
+
+    const service = new JobDiscoveryService(
+      [adapter, fillerAdapter],
+      new InMemoryJobRepository(),
+      new JobFilteringService(),
+      new JobDeduplicationService()
+    );
+
+    const result = await service.discover({
+      criteria: { ...criteria, maxResults: 1 },
+      persist: true,
+      adapterConcurrency: 2,
+      onProgress: (line) => lines.push(line),
+    });
+
+    expect(discoverSpy).toHaveBeenCalledTimes(1);
+    expect(
+      lines.some((l) => l.includes('GREENHOUSE soft-stop: retrieved=100 with 0 inserts'))
+    ).toBe(true);
+    expect(lines.some((l) => l.includes('Deepen continue'))).toBe(true);
+    expect(result.bySource.GREENHOUSE?.inserted).toBe(1);
+    expect(result.inserted).toBe(1);
+    expect(result.runStatus).toBe('COMPLETED_TARGET_MET');
   });
 
   it('preserves cancellation', async () => {

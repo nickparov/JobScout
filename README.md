@@ -68,7 +68,7 @@ flowchart LR
 | **Discover** | HTTP adapters → filter → dedupe → SQLite. No MCP. |
 | **Autopilot** | MCP `get_my_matches` / `search_jobs` → `auto_apply_to_job`. Updates job status when applicable. |
 
-Deeper diagrams: [discover flow](docs/mermaid-diagrams/discover-flow.md) · [stored data](docs/mermaid-diagrams/discover-stored-data.md) · [autopilot flow](docs/mermaid-diagrams/autopilot-flow.md) · [UI pages](docs/mermaid-diagrams/ui-pages.md) · [API endpoints](docs/mermaid-diagrams/api-endpoints.md)
+Deeper diagrams: [discover flow](docs/mermaid-diagrams/discover/discover-flow.md) · [discover concurrency](docs/mermaid-diagrams/discover/discover-concurrency.md) · [stored data](docs/mermaid-diagrams/discover-stored-data.md) · [autopilot flow](docs/mermaid-diagrams/autopilot-flow.md) · [UI pages](docs/mermaid-diagrams/ui-pages.md) · [API endpoints](docs/mermaid-diagrams/api-endpoints.md)
 
 ## Commands
 
