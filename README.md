@@ -1,12 +1,13 @@
 # JobScout
 
-**Discover jobs from public ATS and search APIs. Autopilot apply is a separate Simplify MCP flow.**
+**A local job-hunt toolkit: multi-source discovery, a SQLite jobs board, writing helpers, and optional Simplify Autopilot.**
 
-JobScout is a local TypeScript toolkit for macOS: a multi-source **discover** pipeline, a SQLite-backed **jobs board** (API + React UI), and an optional **Autopilot** CLI that talks to Simplify over MCP. Discover and Autopilot share the job store, but they are independent use cases—discovery never calls Simplify, and Autopilot does not scrape employer ATS sites or drain the discover queue.
+JobScout helps you find, track, and act on openings from your machine. It is a TypeScript app for macOS with a CLI and a React jobs board (API + UI, also via Docker Compose).
 
-**Discover** pulls openings from **10 sources** (Greenhouse, Lever, Ashby, Himalayas, SmartRecruiters, Recruitee, Jobicy, Workday, Workable, Rippling), filters and dedupes them, and persists new eligible jobs. Run it from the CLI (`npm run discover`) or the Discover page in the UI.
-
-**Autopilot** (`npm run jobs:auto-apply`) is CLI-only: it uses Simplify MCP (`get_my_matches` / `search_jobs` → `auto_apply_to_job`) with its own search config, then upserts submit outcomes into SQLite.
+- **Discover** — pull newest-first openings from **10** public ATS / search sources (Greenhouse, Lever, Ashby, Himalayas, SmartRecruiters, Recruitee, Jobicy, Workday, Workable, Rippling), filter by location/title, dedupe, and store eligible jobs in SQLite. Run from `npm run discover` or the Discover page.
+- **Jobs board** — browse PENDING / SUBMITTED jobs, mark applied, import URL lists, and see weekly submission stats.
+- **Write** — paste a job description and generate a short welcome message or cover letter (OpenAI).
+- **Autopilot** *(optional, CLI-only)* — submit via Simplify over MCP (`npm run jobs:auto-apply`). Separate from Discover: own config and candidate feed; does not scrape employer sites or drain the discover queue.
 
 ![JobScout jobs board](docs/screenshots/screenshot1.png)
 
