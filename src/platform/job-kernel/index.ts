@@ -15,6 +15,7 @@ export type {
   JobListSortBy,
   JobListSortDir,
 } from './application/ports/IJobRepository.js';
+export { JobDeduplicationService } from './application/services/JobDeduplicationService.js';
 export {
   computeJobStats,
   dayKey,

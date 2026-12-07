@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { DiscoveredJob } from '../../../../platform/job-kernel/domain/entities/Job.js';
 import { JobSource } from '../../../../platform/job-kernel/domain/enums/JobSource.js';
 import type { IJobRepository } from '../../../../platform/job-kernel/application/ports/IJobRepository.js';
 import {
   companyFromApplicationUrl,
+  externalIdForUrl,
   normalizeImportUrl,
 } from '../util/normalizeImportUrl.js';
 
@@ -20,10 +20,6 @@ export interface ImportJobsFromUrlFileResult {
   unique: number;
   inserted: number;
   rediscovered: number;
-}
-
-function externalIdForUrl(applicationUrl: string): string {
-  return createHash('sha256').update(applicationUrl).digest('hex').slice(0, 32);
 }
 
 function toDiscoveredJob(entry: {

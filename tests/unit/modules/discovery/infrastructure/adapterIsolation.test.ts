@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ICompanyBoardRegistry } from '../../../../../src/modules/discovery/application/ports/ICompanyBoardRegistry.js';
 import type { IJobDiscoveryAdapter } from '../../../../../src/modules/discovery/application/ports/IJobDiscoveryAdapter.js';
 import { JobDiscoveryService } from '../../../../../src/modules/discovery/application/services/JobDiscoveryService.js';
-import { JobDeduplicationService } from '../../../../../src/modules/discovery/application/services/JobDeduplicationService.js';
+import { JobDeduplicationService } from '../../../../../src/platform/job-kernel/application/services/JobDeduplicationService.js';
 import { JobFilteringService } from '../../../../../src/modules/discovery/application/services/JobFilteringService.js';
 import type { DiscoveredJob } from '../../../../../src/platform/job-kernel/domain/entities/Job.js';
 import { DiscoveryErrorCode } from '../../../../../src/modules/discovery/domain/enums/DiscoveryErrorCode.js';

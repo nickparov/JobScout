@@ -19,6 +19,7 @@
     "discover:export-all": "tsx src/main.ts discover:export-all",
     "jobs:auto-apply": "tsx src/main.ts jobs:auto-apply",
     "jobs:import-urls": "tsx src/main.ts jobs:import-urls",
+    "jobs:import-json": "tsx src/main.ts jobs:import-json",
     "jobs:list": "tsx src/main.ts jobs:list",
     "jobs:stats": "tsx src/main.ts jobs:stats",
     "jobs:stats-all": "tsx src/main.ts jobs:stats-all",

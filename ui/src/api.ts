@@ -110,6 +110,15 @@ export interface ImportUrlsResult {
   rediscovered: number;
 }
 
+export interface ImportJobsResult {
+  read: number;
+  invalid: number;
+  duplicates: number;
+  unique: number;
+  inserted: number;
+  rediscovered: number;
+}
+
 export interface SubmittedDayCount {
   date: string;
   count: number;
@@ -238,11 +247,11 @@ export function generateWriting(params: {
   });
 }
 
-export async function importUrlsFile(file: File): Promise<ImportUrlsResult> {
+async function postImportFile<T>(path: string, file: File): Promise<T> {
   const body = new FormData();
   body.append('file', file);
 
-  const res = await fetch(`${API_BASE}/api/jobs/import-urls`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
     body,
     headers: { Accept: 'application/json' },
@@ -259,5 +268,13 @@ export async function importUrlsFile(file: File): Promise<ImportUrlsResult> {
     throw new Error(message);
   }
 
-  return (await res.json()) as ImportUrlsResult;
+  return (await res.json()) as T;
+}
+
+export function importUrlsFile(file: File): Promise<ImportUrlsResult> {
+  return postImportFile<ImportUrlsResult>('/api/jobs/import-urls', file);
+}
+
+export function importJobsFile(file: File): Promise<ImportJobsResult> {
+  return postImportFile<ImportJobsResult>('/api/jobs/import-jobs', file);
 }

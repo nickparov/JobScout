@@ -4,6 +4,8 @@
 
 JobScout helps you find, track, and act on openings from your machine. It is a TypeScript app for macOS with a CLI and a React jobs board (API + UI, also via Docker Compose).
 
+Pairs with the browser companion **[JobScout Extension](https://github.com/nickparov/JobScoutExtension)** — capture apply links and job details from pages you visit, then bring them into this jobs board via Import.
+
 - **Discover** — pull newest-first openings from **10** public ATS / search sources (Greenhouse, Lever, Ashby, Himalayas, SmartRecruiters, Recruitee, Jobicy, Workday, Workable, Rippling), filter by location/title, dedupe, and store eligible jobs in SQLite. Run from `npm run discover` or the Discover page.
 - **Jobs board** — browse PENDING / SUBMITTED jobs, mark applied, import URL lists, and see weekly submission stats.
 - **Write** — paste a job description and generate a short welcome message or cover letter (OpenAI).
@@ -86,6 +88,7 @@ Deeper diagrams: [discover flow](docs/mermaid-diagrams/discover/discover-flow.md
 | `npm run discover:export*` | Text exports under `docs/exports/` (gitignored) |
 | `npm run jobs:auto-apply` | Simplify Autopilot (`--jobsnum`, `--no-throttle`) |
 | `npm run jobs:import-urls` | Import a JSON array of apply URLs (`--file`) into SQLite as `EXTERNAL` / `PENDING` |
+| `npm run jobs:import-json` | Import a JSON array of job objects (`--file`) as `EXTERNAL`; `externalId` is a hash of `applicationUrl` |
 | `npm run jobs:list` / `stats` / `export*` | Job store helpers |
 | `npm run auth:simplify` | OAuth login (Keychain) |
 | `npm run auth:logout` | Clear Keychain tokens |
@@ -101,7 +104,7 @@ React UI + Express API against the same SQLite file:
 | --- | --- |
 | **Jobs** | PENDING / SUBMITTED list (50/page); mark applied, unmark, delete |
 | **Write** | Paste a JD → generate short welcome message or cover letter (OpenAI via Vercel AI SDK) |
-| **Import** | Upload JSON URL arrays (`jobs:import-urls`) |
+| **Import** | Upload JSON URL arrays (`jobs:import-urls`) or job objects (`jobs:import-json`) |
 | **Stats** | Bar chart of SUBMITTED + outside-app submissions for the last 7 local days; add/remove today's outside count |
 | **Discover** | Start multi-source discovery with location mode + max-new-jobs; live progress + log |
 
@@ -141,6 +144,7 @@ docker-compose.yml # api + ui
 
 - [Setup guide (macOS)](docs/SETUP.md) — CIMD, Keychain, first Autopilot run
 - [Architecture](ARCHITECTURE.md) — layers and extension points
+- [JobScout Extension](https://github.com/nickparov/JobScoutExtension) — browser companion for capturing jobs into Import
 
 ## Config
 

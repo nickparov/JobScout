@@ -1,4 +1,4 @@
-import type { DiscoveredJob } from '../../../../platform/job-kernel/domain/entities/Job.js';
+import type { DiscoveredJob } from '../../domain/entities/Job.js';
 
 function canonicalizeUrl(url: string): string {
   try {

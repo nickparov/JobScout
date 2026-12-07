@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 export type NormalizedImportUrl = {
   /** Destination apply URL after LinkedIn unwrap (when applicable). */
   applicationUrl: string;
@@ -6,6 +8,11 @@ export type NormalizedImportUrl = {
   /** True when LinkedIn safety/go wrapper was unwrapped. */
   unwrapped: boolean;
 };
+
+/** Stable external id for EXTERNAL imports — sha256 of the apply URL, truncated. */
+export function externalIdForUrl(applicationUrl: string): string {
+  return createHash('sha256').update(applicationUrl).digest('hex').slice(0, 32);
+}
 
 function isHttpUrl(value: URL): boolean {
   return value.protocol === 'http:' || value.protocol === 'https:';

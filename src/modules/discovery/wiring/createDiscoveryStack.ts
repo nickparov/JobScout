@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import type { IJobRepository } from '../../../platform/job-kernel/application/ports/IJobRepository.js';
 import type { IJobDiscoveryAdapter } from '../application/ports/IJobDiscoveryAdapter.js';
-import { JobDeduplicationService } from '../application/services/JobDeduplicationService.js';
+import { JobDeduplicationService } from '../../../platform/job-kernel/application/services/JobDeduplicationService.js';
 import { JobDiscoveryService } from '../application/services/JobDiscoveryService.js';
 import { JobFilteringService } from '../application/services/JobFilteringService.js';
 import { DiscoverJobs } from '../application/use-cases/DiscoverJobs.js';

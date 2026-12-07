@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { JobNotFoundError } from '../../domain/errors/JobNotFoundError.js';
 import type { BatchJobActions } from '../../application/use-cases/BatchJobActions.js';
 import type { DeleteJob } from '../../application/use-cases/DeleteJob.js';
+import type { ImportJobsFromJsonFile } from '../../application/use-cases/ImportJobsFromJsonFile.js';
 import type { ImportJobsFromUrlFile } from '../../application/use-cases/ImportJobsFromUrlFile.js';
 import type { ListJobs } from '../../application/use-cases/ListJobs.js';
 import type { MarkJobApplied } from '../../application/use-cases/MarkJobApplied.js';
@@ -45,6 +46,7 @@ export interface JobsRouterDeps {
   unmarkJobPending: UnmarkJobPending;
   batchJobActions: BatchJobActions;
   importJobsFromUrlFile: ImportJobsFromUrlFile;
+  importJobsFromJsonFile: ImportJobsFromJsonFile;
 }
 
 export function createJobsRouter(deps: JobsRouterDeps): Router {
@@ -78,6 +80,32 @@ export function createJobsRouter(deps: JobsRouterDeps): Router {
       }
       const content = req.file.buffer.toString('utf8');
       const result = await deps.importJobsFromUrlFile.execute({ content });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof Error) {
+        const message = err.message;
+        if (
+          message.includes('Invalid JSON') ||
+          message.includes('JSON array') ||
+          message.includes('exactly one') ||
+          message.includes('Only .json')
+        ) {
+          res.status(400).json({ error: message });
+          return;
+        }
+      }
+      next(err);
+    }
+  });
+
+  router.post('/import-jobs', upload.single('file'), async (req, res, next) => {
+    try {
+      if (!req.file) {
+        res.status(400).json({ error: 'Missing file field "file"' });
+        return;
+      }
+      const content = req.file.buffer.toString('utf8');
+      const result = await deps.importJobsFromJsonFile.execute({ content });
       res.json(result);
     } catch (err) {
       if (err instanceof Error) {

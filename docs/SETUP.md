@@ -100,16 +100,22 @@ cd ui && npm install && npm run dev
 
 Open http://localhost:5173 — **Jobs**, **Import**, **Stats** (submitted last 7 days), **Ops** (Discover with a job limit). Autopilot remains CLI-only.
 
-## 6. Import external URL lists
+## 6. Import jobs from JSON
 
-Import a JSON **array of URL strings** (LinkedIn `safety/go` wrappers are unwrapped to the destination apply URL):
+**URL list** — JSON array of URL strings (LinkedIn `safety/go` wrappers are unwrapped). Rows are `EXTERNAL` / `PENDING`:
 
 ```bash
 npm run jobs:import-urls -- --file docs/external/links_29_nov.json
 npm run jobs:list -- --status PENDING
 ```
 
-Rows are stored as `source=EXTERNAL` with status `PENDING`. Personal dumps under `docs/external/` are gitignored.
+**Job objects** — JSON array of job payloads. Required: `title`, `company`, `applicationUrl` (optional location, workplace, salary, …). `source` is always `EXTERNAL` and `externalId` is a hash of the apply URL (file values are ignored). In-file duplicates are skipped; status is `PENDING`:
+
+```bash
+npm run jobs:import-json -- --file path/to/jobs.json
+```
+
+Or use the dual upload lanes on **Import** (`http://localhost:5173/import`). Personal dumps under `docs/external/` are gitignored.
 
 ## 7. Autopilot
 

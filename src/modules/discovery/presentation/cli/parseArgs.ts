@@ -15,7 +15,7 @@ export interface CliArgs {
   nationwideRemote?: boolean;
   /** Absolute URL (e.g. auth:metadata client metadata). */
   url?: string;
-  /** Path to JSON URL-array file for jobs:import-urls. */
+  /** Path to JSON import file (jobs:import-urls or jobs:import-json). */
   file?: string;
   noThrottle: boolean;
   persist: boolean;
@@ -153,6 +153,7 @@ Usage:
   npm run discover:export-all
   npm run jobs:auto-apply -- [--jobsnum N] [--no-throttle]
   npm run jobs:import-urls -- --file path/to/urls.json
+  npm run jobs:import-json -- --file path/to/jobs.json
   npm run jobs:list -- [--status STATUS]
   npm run jobs:stats
   npm run jobs:stats-all
@@ -174,7 +175,7 @@ Discover options (CLI overrides src/modules/discovery/config/jobSearch.config.ts
 Other flags:
   --jobsnum N               Autopilot submissions to attempt (default 30)
   --url URL                 Client metadata URL for auth:metadata
-  --file PATH               JSON array of URL strings (jobs:import-urls)
+  --file PATH               JSON import file (jobs:import-urls | jobs:import-json)
   --limit N                 Discover insert cap
   --force                   Clear stored tokens first (auth:simplify)
   --no-throttle             Disable 2-5s MCP pacing (Autopilot testing only)
@@ -187,6 +188,7 @@ Notes:
   jobs:stats / jobs:export → JSON/count helpers (unchanged)
   jobs:auto-apply          → Simplify Autopilot only (MCP)
   jobs:import-urls         → import JSON URL list into SQLite (EXTERNAL / PENDING)
+  jobs:import-json         → import JSON job objects as EXTERNAL (hashed apply-URL id)
 
 jobs:auto-apply exits:
   0   target_reached | feed_exhausted | credits_exhausted | safety_limit | pagination_loop

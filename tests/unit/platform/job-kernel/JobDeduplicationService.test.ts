@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { JobDeduplicationService } from '../../../../src/modules/discovery/application/services/JobDeduplicationService.js';
+import { JobDeduplicationService } from '../../../../src/platform/job-kernel/application/services/JobDeduplicationService.js';
 import { JobSource } from '../../../../src/platform/job-kernel/domain/enums/JobSource.js';
 import type { DiscoveredJob } from '../../../../src/platform/job-kernel/domain/entities/Job.js';
 

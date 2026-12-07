@@ -14,7 +14,7 @@ import type {
 import type { JobSearchCriteria } from '../../domain/types/JobSearchCriteria.js';
 import { reportDiscoveryProgress } from '../../infrastructure/utils/discoveryProgress.js';
 import type { IJobDiscoveryAdapter } from '../ports/IJobDiscoveryAdapter.js';
-import { JobDeduplicationService } from './JobDeduplicationService.js';
+import { JobDeduplicationService } from '../../../../platform/job-kernel/application/services/JobDeduplicationService.js';
 import { JobFilteringService } from './JobFilteringService.js';
 
 const HEARTBEAT_EVERY = 50;

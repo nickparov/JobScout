@@ -13,6 +13,7 @@ import type { JobDiscoveryService } from './modules/discovery/application/servic
 import type { DiscoverJobs } from './modules/discovery/application/use-cases/DiscoverJobs.js';
 import type { JobSearchCriteria } from './modules/discovery/domain/types/JobSearchCriteria.js';
 import { createDiscoveryStack } from './modules/discovery/wiring/createDiscoveryStack.js';
+import type { ImportJobsFromJsonFile } from './modules/jobs/application/use-cases/ImportJobsFromJsonFile.js';
 import type { ImportJobsFromUrlFile } from './modules/jobs/application/use-cases/ImportJobsFromUrlFile.js';
 import { createJobRepository } from './modules/jobs/wiring/createJobRepository.js';
 import { createJobsBoard } from './modules/jobs/wiring/createJobsBoard.js';
@@ -36,6 +37,7 @@ export interface AppContext {
   discoveryAdapters: IJobDiscoveryAdapter[];
   autoApplySimplifyJobs: AutoApplySimplifyJobs;
   importJobsFromUrlFile: ImportJobsFromUrlFile;
+  importJobsFromJsonFile: ImportJobsFromJsonFile;
 }
 
 export async function createApp(
@@ -83,5 +85,6 @@ export async function createApp(
     discoveryAdapters: discovery.discoveryAdapters,
     autoApplySimplifyJobs: autoApply.autoApplySimplifyJobs,
     importJobsFromUrlFile: jobsBoard.importJobsFromUrlFile,
+    importJobsFromJsonFile: jobsBoard.importJobsFromJsonFile,
   };
 }

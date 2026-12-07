@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { JobDiscoveryService } from '../../../../src/modules/discovery/application/services/JobDiscoveryService.js';
-import { JobDeduplicationService } from '../../../../src/modules/discovery/application/services/JobDeduplicationService.js';
+import { JobDeduplicationService } from '../../../../src/platform/job-kernel/application/services/JobDeduplicationService.js';
 import { JobFilteringService } from '../../../../src/modules/discovery/application/services/JobFilteringService.js';
 import { InMemoryJobRepository } from '../../../../src/modules/jobs/infrastructure/persistence/InMemoryJobRepository.js';
 import type { IJobDiscoveryAdapter } from '../../../../src/modules/discovery/application/ports/IJobDiscoveryAdapter.js';

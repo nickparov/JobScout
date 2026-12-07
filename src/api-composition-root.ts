@@ -18,6 +18,7 @@ import { createStatsRouter } from './modules/stats/presentation/http/statsRouter
 import { createStatsStack } from './modules/stats/wiring/createStatsStack.js';
 import type { BatchJobActions } from './modules/jobs/application/use-cases/BatchJobActions.js';
 import type { DeleteJob } from './modules/jobs/application/use-cases/DeleteJob.js';
+import type { ImportJobsFromJsonFile } from './modules/jobs/application/use-cases/ImportJobsFromJsonFile.js';
 import type { ImportJobsFromUrlFile } from './modules/jobs/application/use-cases/ImportJobsFromUrlFile.js';
 import type { ListJobs } from './modules/jobs/application/use-cases/ListJobs.js';
 import type { MarkJobApplied } from './modules/jobs/application/use-cases/MarkJobApplied.js';
@@ -41,6 +42,7 @@ export interface ApiContext {
   unmarkJobPending: UnmarkJobPending;
   batchJobActions: BatchJobActions;
   importJobsFromUrlFile: ImportJobsFromUrlFile;
+  importJobsFromJsonFile: ImportJobsFromJsonFile;
   getSubmittedWeeklyStats: GetSubmittedWeeklyStats;
   addExternalSubmissions: AddExternalSubmissions;
   decreaseExternalSubmissions: DecreaseExternalSubmissions;
@@ -96,6 +98,7 @@ export async function createApiApp(
           unmarkJobPending: jobsBoard.unmarkJobPending,
           batchJobActions: jobsBoard.batchJobActions,
           importJobsFromUrlFile: jobsBoard.importJobsFromUrlFile,
+          importJobsFromJsonFile: jobsBoard.importJobsFromJsonFile,
         }),
       },
       {

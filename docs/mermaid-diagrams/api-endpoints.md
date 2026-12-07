@@ -12,6 +12,7 @@ flowchart TD
   App --> JobsR["modules/jobs jobsRouter\n/api/jobs"]
   JobsR --> ListJobs["GET /"]
   JobsR --> ImportUrls["POST /import-urls"]
+  JobsR --> ImportJobs["POST /import-jobs"]
   JobsR --> BatchJobs["POST /batch"]
   JobsR --> DeleteJob["DELETE /:id"]
   JobsR --> MarkApplied["POST /:id/apply"]
@@ -37,6 +38,7 @@ flowchart TD
 | `GET` | `/health` | platform | Liveness `{ ok: true }` |
 | `GET` | `/api/jobs` | jobs | Paginated PENDING/SUBMITTED list |
 | `POST` | `/api/jobs/import-urls` | jobs | Multipart JSON URL import |
+| `POST` | `/api/jobs/import-jobs` | jobs | Multipart JSON job-object import |
 | `POST` | `/api/jobs/batch` | jobs | Batch apply / unmark / delete by job ids |
 | `DELETE` | `/api/jobs/:id` | jobs | Delete job |
 | `POST` | `/api/jobs/:id/apply` | jobs | Mark SUBMITTED |
