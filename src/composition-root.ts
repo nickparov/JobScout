@@ -20,6 +20,7 @@ import { createJobsBoard } from './modules/jobs/wiring/createJobsBoard.js';
 import type { Environment } from './platform/config/environment.js';
 import { loadEnvironment } from './platform/config/environment.js';
 import type { IJobRepository } from './platform/job-kernel/application/ports/IJobRepository.js';
+import { VercelAiOpenAiAdapter } from './platform/llm/infrastructure/VercelAiOpenAiAdapter.js';
 
 export interface AppContext {
   env: Environment;
@@ -69,7 +70,15 @@ export async function createApp(
   });
 
   const autoApply = createAutoApplyStack(env, repository);
-  const jobsBoard = createJobsBoard(repository);
+  const llmAdapter = env.OPENAI_API_KEY
+    ? new VercelAiOpenAiAdapter({
+        apiKey: env.OPENAI_API_KEY,
+        model: env.OPENAI_MODEL,
+      })
+    : null;
+  const jobsBoard = createJobsBoard(repository, {
+    llmObjectGenerator: llmAdapter,
+  });
 
   return {
     env,

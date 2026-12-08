@@ -1,5 +1,5 @@
 import { LlmGenerationError, WritingConfigError } from '../../domain/errors/WritingError.js';
-import type { ILlmTextGenerator } from '../ports/ILlmTextGenerator.js';
+import type { ILlmTextGenerator } from '../../../../platform/llm/application/ports/ILlmTextGenerator.js';
 
 export interface GenerateCoverLetterInput {
   jobDescription: string;

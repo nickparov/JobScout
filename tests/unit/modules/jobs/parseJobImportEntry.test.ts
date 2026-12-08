@@ -10,7 +10,7 @@ function expectedExternalId(applicationUrl: string): string {
 describe('parseJobImportEntry', () => {
   it('parses a valid job object as EXTERNAL with hashed externalId', () => {
     const applicationUrl = 'https://boards.greenhouse.io/acme/jobs/1';
-    const job = parseJobImportEntry({
+    const result = parseJobImportEntry({
       id: 'should-ignore',
       status: 'SUBMITTED',
       discoveredAt: '2024-01-01T00:00:00.000Z',
@@ -25,27 +25,44 @@ describe('parseJobImportEntry', () => {
       postedAt: '2024-06-01T12:00:00.000Z',
     });
 
-    expect(job).toEqual({
-      source: JobSource.EXTERNAL,
-      externalId: expectedExternalId(applicationUrl),
-      title: 'Engineer',
-      company: 'Acme',
-      applicationUrl,
-      location: 'Chicago',
-      workplaceType: 'HYBRID',
-      postedAt: new Date('2024-06-01T12:00:00.000Z'),
+    expect(result).toEqual({
+      ok: true,
+      job: {
+        source: JobSource.EXTERNAL,
+        externalId: expectedExternalId(applicationUrl),
+        title: 'Engineer',
+        company: 'Acme',
+        applicationUrl,
+        location: 'Chicago',
+        workplaceType: 'HYBRID',
+        postedAt: new Date('2024-06-01T12:00:00.000Z'),
+      },
     });
   });
 
-  it('rejects missing required fields and bad enums', () => {
-    expect(parseJobImportEntry({ title: 'T', company: 'C' })).toBeNull();
+  it('rejects missing required fields and bad enums with reasons', () => {
+    expect(parseJobImportEntry({ title: 'T', company: 'C' })).toEqual({
+      ok: false,
+      reason: 'missing required field: applicationUrl',
+    });
+    expect(parseJobImportEntry({ company: 'C' })).toEqual({
+      ok: false,
+      reason: 'missing required field: title, applicationUrl',
+    });
+    expect(parseJobImportEntry('not-an-object')).toEqual({
+      ok: false,
+      reason: 'entry must be an object',
+    });
     expect(
       parseJobImportEntry({
         title: 'T',
         company: 'C',
         applicationUrl: 'not-a-url',
       })
-    ).toBeNull();
+    ).toEqual({
+      ok: false,
+      reason: 'invalid applicationUrl',
+    });
     expect(
       parseJobImportEntry({
         title: 'T',
@@ -53,12 +70,15 @@ describe('parseJobImportEntry', () => {
         applicationUrl: 'https://example.com/apply',
         workplaceType: 'SPACE',
       })
-    ).toBeNull();
+    ).toEqual({
+      ok: false,
+      reason: 'invalid workplaceType: "SPACE" (expected REMOTE|HYBRID|ONSITE)',
+    });
   });
 
   it('unwraps LinkedIn safety application URLs and hashes the destination', () => {
     const destination = 'https://example.com/apply';
-    const job = parseJobImportEntry({
+    const result = parseJobImportEntry({
       source: 'GREENHOUSE',
       externalId: 'ignored',
       title: 'Role',
@@ -66,9 +86,11 @@ describe('parseJobImportEntry', () => {
       applicationUrl: `https://www.linkedin.com/safety/go/?url=${encodeURIComponent(destination)}`,
     });
 
-    expect(job?.source).toBe(JobSource.EXTERNAL);
-    expect(job?.applicationUrl).toBe(destination);
-    expect(job?.externalId).toBe(expectedExternalId(destination));
-    expect(job?.applicationDestination).toBe('redirect');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.job.source).toBe(JobSource.EXTERNAL);
+    expect(result.job.applicationUrl).toBe(destination);
+    expect(result.job.externalId).toBe(expectedExternalId(destination));
+    expect(result.job.applicationDestination).toBe('redirect');
   });
 });

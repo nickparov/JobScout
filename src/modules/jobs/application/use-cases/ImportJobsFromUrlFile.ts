@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import type { DiscoveredJob } from '../../../../platform/job-kernel/domain/entities/Job.js';
 import { JobSource } from '../../../../platform/job-kernel/domain/enums/JobSource.js';
 import type { IJobRepository } from '../../../../platform/job-kernel/application/ports/IJobRepository.js';
@@ -7,12 +6,12 @@ import {
   externalIdForUrl,
   normalizeImportUrl,
 } from '../util/normalizeImportUrl.js';
+import {
+  resolveImportRawJson,
+  type ImportRawJsonInput,
+} from '../util/resolveImportRawJson.js';
 
-export interface ImportJobsFromUrlFileInput {
-  filePath?: string;
-  /** Raw JSON text (API uploads). Exactly one of filePath / content required. */
-  content?: string;
-}
+export type ImportJobsFromUrlFileInput = ImportRawJsonInput;
 
 export interface ImportJobsFromUrlFileResult {
   read: number;
@@ -38,30 +37,11 @@ function toDiscoveredJob(entry: {
   };
 }
 
-async function resolveRawJson(input: ImportJobsFromUrlFileInput): Promise<{
-  raw: string;
-  label: string;
-}> {
-  const hasPath = Boolean(input.filePath);
-  const hasContent = input.content !== undefined;
-
-  if (hasPath === hasContent) {
-    throw new Error('Provide exactly one of filePath or content');
-  }
-
-  if (hasContent) {
-    return { raw: input.content as string, label: 'upload' };
-  }
-
-  const filePath = input.filePath as string;
-  return { raw: await readFile(filePath, 'utf8'), label: filePath };
-}
-
 export class ImportJobsFromUrlFile {
   constructor(private readonly repository: IJobRepository) {}
 
   async execute(input: ImportJobsFromUrlFileInput): Promise<ImportJobsFromUrlFileResult> {
-    const { raw, label } = await resolveRawJson(input);
+    const { raw, label } = await resolveImportRawJson(input);
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw) as unknown;

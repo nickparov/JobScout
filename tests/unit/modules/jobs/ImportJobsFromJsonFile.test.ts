@@ -3,8 +3,11 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { LlmBatchRepairStep } from '../../../../src/modules/jobs/application/services/postImport/LlmBatchRepairStep.js';
+import { PostImportJobRepairService } from '../../../../src/modules/jobs/application/services/postImport/PostImportJobRepairService.js';
 import { ImportJobsFromJsonFile } from '../../../../src/modules/jobs/application/use-cases/ImportJobsFromJsonFile.js';
 import { InMemoryJobRepository } from '../../../../src/modules/jobs/infrastructure/persistence/InMemoryJobRepository.js';
+import type { ILlmObjectGenerator } from '../../../../src/platform/llm/application/ports/ILlmObjectGenerator.js';
 import { JobSource } from '../../../../src/platform/job-kernel/domain/enums/JobSource.js';
 import { JobStatus } from '../../../../src/platform/job-kernel/domain/enums/JobStatus.js';
 
@@ -51,6 +54,7 @@ describe('ImportJobsFromJsonFile', () => {
     expect(result).toEqual({
       read: 4,
       invalid: 2,
+      repaired: 0,
       duplicates: 0,
       unique: 2,
       inserted: 2,
@@ -69,6 +73,61 @@ describe('ImportJobsFromJsonFile', () => {
     const designer = jobs.find((j) => j.title === 'Designer');
     expect(designer?.applicationUrl).toBe(otherUrl);
     expect(designer?.externalId).toBe(expectedExternalId(otherUrl));
+  });
+
+  it('merges LLM-repaired entries with initially passed jobs', async () => {
+    const goodUrl = 'https://example.com/good';
+    const fixableUrl = 'https://example.com/fixable';
+    const path = writeJobs([
+      {
+        title: 'Good',
+        company: 'Acme',
+        applicationUrl: goodUrl,
+      },
+      {
+        title: 'Fixable',
+        company: 'Acme',
+        applicationUrl: fixableUrl,
+        sponsorshipStatus: 'AVAILABLE',
+      },
+      {
+        title: 'Broken',
+        company: 'Acme',
+      },
+    ]);
+
+    const llm = {
+      async generateObject() {
+        return {
+          object: {
+            fixed: [
+              {
+                index: 2,
+                entry: {
+                  title: 'Fixable',
+                  company: 'Acme',
+                  applicationUrl: fixableUrl,
+                  sponsorshipStatus: 'SUPPORTED',
+                },
+              },
+            ],
+          },
+        };
+      },
+    } as unknown as ILlmObjectGenerator;
+
+    const repo = new InMemoryJobRepository();
+    const repair = new PostImportJobRepairService([new LlmBatchRepairStep(llm)]);
+    const result = await new ImportJobsFromJsonFile(repo, repair).execute({ filePath: path });
+
+    expect(result.repaired).toBe(1);
+    expect(result.invalid).toBe(1);
+    expect(result.unique).toBe(2);
+    expect(result.inserted).toBe(2);
+
+    const jobs = await repo.listAll();
+    expect(jobs.map((j) => j.title).sort()).toEqual(['Fixable', 'Good']);
+    expect(jobs.find((j) => j.title === 'Fixable')?.sponsorshipStatus).toBe('SUPPORTED');
   });
 
   it('counts in-file duplicates without persisting them', async () => {
@@ -96,6 +155,7 @@ describe('ImportJobsFromJsonFile', () => {
     expect(result.duplicates).toBe(1);
     expect(result.unique).toBe(1);
     expect(result.inserted).toBe(1);
+    expect(result.repaired).toBe(0);
     expect(await repo.listAll()).toHaveLength(1);
   });
 
@@ -142,6 +202,7 @@ describe('ImportJobsFromJsonFile', () => {
     });
     expect(result.inserted).toBe(1);
     expect(result.unique).toBe(1);
+    expect(result.repaired).toBe(0);
     const jobs = await repo.listAll();
     expect(jobs[0]?.source).toBe(JobSource.EXTERNAL);
   });

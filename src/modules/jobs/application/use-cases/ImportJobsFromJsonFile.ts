@@ -1,57 +1,39 @@
-import { readFile } from 'node:fs/promises';
 import type { DiscoveredJob } from '../../../../platform/job-kernel/domain/entities/Job.js';
-import { JobStatus } from '../../../../platform/job-kernel/domain/enums/JobStatus.js';
 import type { IJobRepository } from '../../../../platform/job-kernel/application/ports/IJobRepository.js';
 import { JobDeduplicationService } from '../../../../platform/job-kernel/application/services/JobDeduplicationService.js';
+import { logger } from '../../../../platform/logging/logger.js';
+import { PostImportJobRepairService } from '../services/postImport/PostImportJobRepairService.js';
+import type { ImproperImportEntry } from '../services/postImport/types.js';
+import { assignImportStatus } from '../util/assignImportStatus.js';
+import { importEntryIdentity } from '../util/importEntryIdentity.js';
 import { parseJobImportEntry } from '../util/parseJobImportEntry.js';
+import {
+  resolveImportRawJson,
+  type ImportRawJsonInput,
+} from '../util/resolveImportRawJson.js';
 
-export interface ImportJobsFromJsonFileInput {
-  filePath?: string;
-  /** Raw JSON text (API uploads). Exactly one of filePath / content required. */
-  content?: string;
-}
+export type ImportJobsFromJsonFileInput = ImportRawJsonInput;
 
 export interface ImportJobsFromJsonFileResult {
   read: number;
   invalid: number;
+  repaired: number;
   duplicates: number;
   unique: number;
   inserted: number;
   rediscovered: number;
 }
 
-function assignImportStatus(job: DiscoveredJob): JobStatus {
-  return job.applicationUrl ? JobStatus.PENDING : JobStatus.DISCOVERED;
-}
-
-async function resolveRawJson(input: ImportJobsFromJsonFileInput): Promise<{
-  raw: string;
-  label: string;
-}> {
-  const hasPath = Boolean(input.filePath);
-  const hasContent = input.content !== undefined;
-
-  if (hasPath === hasContent) {
-    throw new Error('Provide exactly one of filePath or content');
-  }
-
-  if (hasContent) {
-    return { raw: input.content as string, label: 'upload' };
-  }
-
-  const filePath = input.filePath as string;
-  return { raw: await readFile(filePath, 'utf8'), label: filePath };
-}
-
 /** Import a JSON array of Job-shaped objects (no system fields); status is calculated. */
 export class ImportJobsFromJsonFile {
   constructor(
     private readonly repository: IJobRepository,
+    private readonly postImportRepair = new PostImportJobRepairService(),
     private readonly deduplicationService = new JobDeduplicationService()
   ) {}
 
   async execute(input: ImportJobsFromJsonFileInput): Promise<ImportJobsFromJsonFileResult> {
-    const { raw, label } = await resolveRawJson(input);
+    const { raw, label } = await resolveImportRawJson(input);
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw) as unknown;
@@ -63,22 +45,56 @@ export class ImportJobsFromJsonFile {
       throw new Error('Import file must be a JSON array of job objects');
     }
 
-    this.deduplicationService.reset();
+    logger.info({ label, entryCount: parsed.length }, 'JSON job import started');
 
+    const passed: DiscoveredJob[] = [];
+    const improper: ImproperImportEntry[] = [];
     let read = 0;
-    let invalid = 0;
-    let duplicates = 0;
-    const eligible: DiscoveredJob[] = [];
 
     for (const entry of parsed) {
       read += 1;
-      const job = parseJobImportEntry(entry);
-      if (!job) {
-        invalid += 1;
+      const index = read;
+      const parsedEntry = parseJobImportEntry(entry);
+      if (!parsedEntry.ok) {
+        improper.push({ index, raw: entry, reason: parsedEntry.reason });
+        logger.warn(
+          { index, reason: parsedEntry.reason, ...importEntryIdentity(entry) },
+          'JSON job import entry invalid'
+        );
         continue;
       }
+      passed.push(parsedEntry.job);
+    }
+
+    const repairResult = await this.postImportRepair.execute(improper);
+    const repairedCount = repairResult.repaired.length;
+
+    for (const leftover of repairResult.improper) {
+      logger.warn(
+        {
+          index: leftover.index,
+          reason: leftover.reason,
+          ...importEntryIdentity(leftover.raw),
+        },
+        'JSON job import entry remained invalid after repair'
+      );
+    }
+
+    this.deduplicationService.reset();
+
+    let duplicates = 0;
+    const eligible: DiscoveredJob[] = [];
+    for (const job of [...passed, ...repairResult.repaired]) {
       if (this.deduplicationService.isDuplicate(job)) {
         duplicates += 1;
+        logger.info(
+          {
+            applicationUrl: job.applicationUrl,
+            title: job.title,
+            company: job.company,
+          },
+          'JSON job import entry duplicate'
+        );
         continue;
       }
       eligible.push(job);
@@ -93,13 +109,16 @@ export class ImportJobsFromJsonFile {
       else rediscovered += 1;
     }
 
-    return {
+    const result = {
       read,
-      invalid,
+      invalid: repairResult.improper.length,
+      repaired: repairedCount,
       duplicates,
       unique: eligible.length,
       inserted,
       rediscovered,
     };
+    logger.info({ label, ...result }, 'JSON job import finished');
+    return result;
   }
 }

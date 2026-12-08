@@ -134,6 +134,7 @@ export function ImportPage() {
               ? [
                   { label: 'Read', value: jobsResult.read },
                   { label: 'Invalid', value: jobsResult.invalid },
+                  { label: 'Repaired', value: jobsResult.repaired },
                   { label: 'Duplicates', value: jobsResult.duplicates },
                   { label: 'Unique', value: jobsResult.unique },
                   { label: 'Inserted', value: jobsResult.inserted },

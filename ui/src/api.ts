@@ -113,6 +113,7 @@ export interface ImportUrlsResult {
 export interface ImportJobsResult {
   read: number;
   invalid: number;
+  repaired: number;
   duplicates: number;
   unique: number;
   inserted: number;

@@ -293,6 +293,7 @@ async function main(): Promise<void> {
           console.log('\nJOB JSON IMPORT SUMMARY\n');
           console.log(`Read:          ${String(result.read).padStart(8)}`);
           console.log(`Invalid:       ${String(result.invalid).padStart(8)}`);
+          console.log(`Repaired:      ${String(result.repaired).padStart(8)}`);
           console.log(`Duplicates:    ${String(result.duplicates).padStart(8)}`);
           console.log(`Unique:        ${String(result.unique).padStart(8)}`);
           console.log(`Inserted:      ${String(result.inserted).padStart(8)}`);

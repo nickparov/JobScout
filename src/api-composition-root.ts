@@ -30,6 +30,7 @@ import type { Environment } from './platform/config/environment.js';
 import { loadEnvironment } from './platform/config/environment.js';
 import { createHttpApp } from './platform/http/createHttpApp.js';
 import type { IJobRepository } from './platform/job-kernel/application/ports/IJobRepository.js';
+import { VercelAiOpenAiAdapter } from './platform/llm/infrastructure/VercelAiOpenAiAdapter.js';
 import { openSequelize } from './platform/persistence/sequelize.js';
 
 export interface ApiContext {
@@ -76,12 +77,22 @@ export async function createApiApp(
     logBoardSummary: true,
   });
 
-  const jobsBoard = createJobsBoard(repository);
+  const llmAdapter = env.OPENAI_API_KEY
+    ? new VercelAiOpenAiAdapter({
+        apiKey: env.OPENAI_API_KEY,
+        model: env.OPENAI_MODEL,
+      })
+    : null;
+
+  const jobsBoard = createJobsBoard(repository, {
+    llmObjectGenerator: llmAdapter,
+  });
   const stats = createStatsStack(repository);
   const ai = createAiStack({
     openaiApiKey: env.OPENAI_API_KEY,
     openaiModel: env.OPENAI_MODEL,
     careerDescriptionPath: env.CAREER_DESCRIPTION_PATH,
+    llm: llmAdapter,
   });
 
   const discoverRuns = new DiscoverRunRegistry(sequelize);

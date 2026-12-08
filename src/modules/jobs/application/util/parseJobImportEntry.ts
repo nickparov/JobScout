@@ -11,6 +11,10 @@ const WORKPLACE_TYPES = new Set<string>(['REMOTE', 'HYBRID', 'ONSITE']);
 const SPONSORSHIP_STATUSES = new Set<string>(['SUPPORTED', 'NOT_SUPPORTED', 'UNKNOWN']);
 const APPLICATION_DESTINATIONS = new Set<string>(['direct', 'redirect', 'listing']);
 
+export type ParseJobImportResult =
+  | { ok: true; job: DiscoveredJob }
+  | { ok: false; reason: string };
+
 function asNonEmptyString(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
@@ -38,26 +42,44 @@ function asOptionalDate(value: unknown): Date | undefined | null {
   return date;
 }
 
+function fail(reason: string): ParseJobImportResult {
+  return { ok: false, reason };
+}
+
 /**
  * Validate one JSON object as a Job payload without system fields.
  * Always assigns source=EXTERNAL and externalId from the apply URL hash.
- * Returns null when the entry is invalid.
  */
-export function parseJobImportEntry(raw: unknown): DiscoveredJob | null {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+export function parseJobImportEntry(raw: unknown): ParseJobImportResult {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return fail('entry must be an object');
+  }
 
   const record = raw as Record<string, unknown>;
   const title = asNonEmptyString(record.title);
   const company = asNonEmptyString(record.company);
   const applicationUrlRaw = asNonEmptyString(record.applicationUrl);
-  if (!title || !company || !applicationUrlRaw) return null;
+
+  const missing: string[] = [];
+  if (!title) missing.push('title');
+  if (!company) missing.push('company');
+  if (!applicationUrlRaw) missing.push('applicationUrl');
+  if (missing.length > 0) {
+    return fail(`missing required field: ${missing.join(', ')}`);
+  }
 
   const workplaceType = asOptionalString(record.workplaceType);
-  if (workplaceType !== undefined && !WORKPLACE_TYPES.has(workplaceType)) return null;
+  if (workplaceType !== undefined && !WORKPLACE_TYPES.has(workplaceType)) {
+    return fail(
+      `invalid workplaceType: "${workplaceType}" (expected REMOTE|HYBRID|ONSITE)`
+    );
+  }
 
   const sponsorshipStatus = asOptionalString(record.sponsorshipStatus);
   if (sponsorshipStatus !== undefined && !SPONSORSHIP_STATUSES.has(sponsorshipStatus)) {
-    return null;
+    return fail(
+      `invalid sponsorshipStatus: "${sponsorshipStatus}" (expected SUPPORTED|NOT_SUPPORTED|UNKNOWN)`
+    );
   }
 
   const applicationDestination = asOptionalString(record.applicationDestination);
@@ -65,25 +87,35 @@ export function parseJobImportEntry(raw: unknown): DiscoveredJob | null {
     applicationDestination !== undefined &&
     !APPLICATION_DESTINATIONS.has(applicationDestination)
   ) {
-    return null;
+    return fail(
+      `invalid applicationDestination: "${applicationDestination}" (expected direct|redirect|listing)`
+    );
   }
 
   const postedAt = asOptionalDate(record.postedAt);
-  if (postedAt === null) return null;
-
-  if (
-    (record.salaryMin !== undefined &&
-      record.salaryMin !== null &&
-      asOptionalNumber(record.salaryMin) === undefined) ||
-    (record.salaryMax !== undefined &&
-      record.salaryMax !== null &&
-      asOptionalNumber(record.salaryMax) === undefined)
-  ) {
-    return null;
+  if (postedAt === null) {
+    return fail('invalid postedAt');
   }
 
-  const normalized = normalizeImportUrl(applicationUrlRaw);
-  if (!normalized) return null;
+  if (
+    record.salaryMin !== undefined &&
+    record.salaryMin !== null &&
+    asOptionalNumber(record.salaryMin) === undefined
+  ) {
+    return fail('invalid salaryMin');
+  }
+  if (
+    record.salaryMax !== undefined &&
+    record.salaryMax !== null &&
+    asOptionalNumber(record.salaryMax) === undefined
+  ) {
+    return fail('invalid salaryMax');
+  }
+
+  const normalized = normalizeImportUrl(applicationUrlRaw as string);
+  if (!normalized) {
+    return fail('invalid applicationUrl');
+  }
 
   let sourceUrl = asOptionalString(record.sourceUrl);
   if (normalized.unwrapped) {
@@ -92,7 +124,9 @@ export function parseJobImportEntry(raw: unknown): DiscoveredJob | null {
 
   if (sourceUrl) {
     const normalizedSource = normalizeImportUrl(sourceUrl);
-    if (!normalizedSource) return null;
+    if (!normalizedSource) {
+      return fail('invalid sourceUrl');
+    }
     sourceUrl = normalizedSource.unwrapped
       ? (normalizedSource.sourceUrl ?? sourceUrl)
       : normalizedSource.applicationUrl;
@@ -106,27 +140,30 @@ export function parseJobImportEntry(raw: unknown): DiscoveredJob | null {
   const salaryMax = asOptionalNumber(record.salaryMax);
 
   return {
-    source: JobSource.EXTERNAL,
-    externalId: externalIdForUrl(normalized.applicationUrl),
-    title,
-    company,
-    applicationUrl: normalized.applicationUrl,
-    ...(employerRequisitionId ? { employerRequisitionId } : {}),
-    ...(location ? { location } : {}),
-    ...(workplaceType ? { workplaceType: workplaceType as WorkplaceType } : {}),
-    ...(employmentType ? { employmentType } : {}),
-    ...(salaryMin !== undefined ? { salaryMin } : {}),
-    ...(salaryMax !== undefined ? { salaryMax } : {}),
-    ...(salaryCurrency ? { salaryCurrency } : {}),
-    ...(sponsorshipStatus
-      ? { sponsorshipStatus: sponsorshipStatus as SponsorshipStatus }
-      : {}),
-    ...(sourceUrl ? { sourceUrl } : {}),
-    ...(applicationDestination
-      ? { applicationDestination: applicationDestination as ApplicationDestination }
-      : normalized.unwrapped
-        ? { applicationDestination: 'redirect' }
+    ok: true,
+    job: {
+      source: JobSource.EXTERNAL,
+      externalId: externalIdForUrl(normalized.applicationUrl),
+      title: title as string,
+      company: company as string,
+      applicationUrl: normalized.applicationUrl,
+      ...(employerRequisitionId ? { employerRequisitionId } : {}),
+      ...(location ? { location } : {}),
+      ...(workplaceType ? { workplaceType: workplaceType as WorkplaceType } : {}),
+      ...(employmentType ? { employmentType } : {}),
+      ...(salaryMin !== undefined ? { salaryMin } : {}),
+      ...(salaryMax !== undefined ? { salaryMax } : {}),
+      ...(salaryCurrency ? { salaryCurrency } : {}),
+      ...(sponsorshipStatus
+        ? { sponsorshipStatus: sponsorshipStatus as SponsorshipStatus }
         : {}),
-    ...(postedAt ? { postedAt } : {}),
+      ...(sourceUrl ? { sourceUrl } : {}),
+      ...(applicationDestination
+        ? { applicationDestination: applicationDestination as ApplicationDestination }
+        : normalized.unwrapped
+          ? { applicationDestination: 'redirect' }
+          : {}),
+      ...(postedAt ? { postedAt } : {}),
+    },
   };
 }

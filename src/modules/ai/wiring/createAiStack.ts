@@ -1,14 +1,16 @@
 import { resolve } from 'node:path';
-import type { ILlmTextGenerator } from '../application/ports/ILlmTextGenerator.js';
+import type { ILlmTextGenerator } from '../../../platform/llm/application/ports/ILlmTextGenerator.js';
+import { VercelAiOpenAiAdapter } from '../../../platform/llm/infrastructure/VercelAiOpenAiAdapter.js';
 import { GenerateCoverLetter } from '../application/use-cases/GenerateCoverLetter.js';
 import { GenerateWelcomeShortMessage } from '../application/use-cases/GenerateWelcomeShortMessage.js';
 import { loadCareerProfile } from '../infrastructure/career/loadCareerProfile.js';
-import { VercelAiOpenAiAdapter } from '../infrastructure/llm/VercelAiOpenAiAdapter.js';
 
 export interface AiStackOptions {
   openaiApiKey: string | undefined;
   openaiModel: string;
   careerDescriptionPath: string;
+  /** Shared adapter when already constructed at the composition root. */
+  llm?: ILlmTextGenerator | null;
 }
 
 export interface AiStack {
@@ -20,9 +22,18 @@ export interface AiStack {
 
 export function createAiStack(options: AiStackOptions): AiStack {
   const careerProfile = loadCareerProfile(resolve(options.careerDescriptionPath));
-  const llmConfigured = Boolean(options.openaiApiKey);
+  const llm =
+    options.llm !== undefined
+      ? options.llm
+      : options.openaiApiKey
+        ? new VercelAiOpenAiAdapter({
+            apiKey: options.openaiApiKey,
+            model: options.openaiModel,
+          })
+        : null;
+  const llmConfigured = Boolean(llm);
 
-  if (!options.openaiApiKey) {
+  if (!llm) {
     return {
       llmConfigured: false,
       llm: null,
@@ -31,18 +42,10 @@ export function createAiStack(options: AiStackOptions): AiStack {
     };
   }
 
-  const llm = new VercelAiOpenAiAdapter({
-    apiKey: options.openaiApiKey,
-    model: options.openaiModel,
-  });
-
   return {
     llmConfigured,
     llm,
     generateCoverLetter: new GenerateCoverLetter(llm, careerProfile),
-    generateWelcomeShortMessage: new GenerateWelcomeShortMessage(
-      llm,
-      careerProfile
-    ),
+    generateWelcomeShortMessage: new GenerateWelcomeShortMessage(llm, careerProfile),
   };
 }
