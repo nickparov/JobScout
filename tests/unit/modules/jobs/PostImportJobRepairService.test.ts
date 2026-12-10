@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { LlmBatchRepairStep } from '../../../../src/modules/jobs/application/services/postImport/LlmBatchRepairStep.js';
 import { PostImportJobRepairService } from '../../../../src/modules/jobs/application/services/postImport/PostImportJobRepairService.js';
@@ -8,6 +9,37 @@ import type {
 } from '../../../../src/modules/jobs/application/services/postImport/types.js';
 import type { ILlmObjectGenerator } from '../../../../src/platform/llm/application/ports/ILlmObjectGenerator.js';
 import { JobSource } from '../../../../src/platform/job-kernel/domain/enums/JobSource.js';
+
+function expectedExternalId(applicationUrl: string): string {
+  return createHash('sha256').update(applicationUrl).digest('hex').slice(0, 32);
+}
+
+/** OpenAI-shaped DiscoveredJob wire entry (nulls for unused optionals). */
+function wireEntry(
+  partial: {
+    title: string;
+    company: string;
+    applicationUrl: string;
+    sponsorshipStatus?: string | null;
+  }
+) {
+  return {
+    title: partial.title,
+    company: partial.company,
+    applicationUrl: partial.applicationUrl,
+    employerRequisitionId: null,
+    location: null,
+    workplaceType: null,
+    employmentType: null,
+    salaryMin: null,
+    salaryMax: null,
+    salaryCurrency: null,
+    sponsorshipStatus: partial.sponsorshipStatus ?? null,
+    sourceUrl: null,
+    applicationDestination: null,
+    postedAt: null,
+  };
+}
 
 function improper(partial: Partial<ImproperImportEntry> & { index: number }): ImproperImportEntry {
   return {
@@ -72,12 +104,12 @@ describe('LlmBatchRepairStep', () => {
         object: {
           fixed: batch.map((row) => ({
             index: row.index,
-            entry: {
+            entry: wireEntry({
               title: `Title ${row.index}`,
               company: 'Acme',
               applicationUrl: `https://example.com/jobs/${row.index}`,
               sponsorshipStatus: 'SUPPORTED',
-            },
+            }),
           })),
         },
       };
@@ -104,7 +136,14 @@ describe('LlmBatchRepairStep', () => {
     expect(generateObject).toHaveBeenCalledTimes(2);
     expect(result.repaired).toHaveLength(31);
     expect(result.improper).toEqual([]);
-    expect(result.repaired[0]?.source).toBe(JobSource.EXTERNAL);
+
+    const first = result.repaired[0];
+    expect(first?.source).toBe(JobSource.EXTERNAL);
+    expect(first?.title).toBe('Title 1');
+    expect(first?.company).toBe('Acme');
+    expect(first?.applicationUrl).toBe('https://example.com/jobs/1');
+    expect(first?.externalId).toBe(expectedExternalId('https://example.com/jobs/1'));
+    expect(first?.sponsorshipStatus).toBe('SUPPORTED');
   });
 
   it('keeps omitted or still-invalid rows in improper', async () => {
@@ -115,16 +154,20 @@ describe('LlmBatchRepairStep', () => {
             fixed: [
               {
                 index: 1,
-                entry: {
+                entry: wireEntry({
                   title: 'Ok',
                   company: 'Acme',
                   applicationUrl: 'https://example.com/ok',
                   sponsorshipStatus: 'SUPPORTED',
-                },
+                }),
               },
               {
                 index: 2,
-                entry: { title: 'Still bad', company: 'Acme' },
+                entry: wireEntry({
+                  title: 'Still bad',
+                  company: 'Acme',
+                  applicationUrl: '',
+                }),
               },
             ],
           },

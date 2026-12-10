@@ -66,6 +66,7 @@ export class ImportJobsFromJsonFile {
       passed.push(parsedEntry.job);
     }
 
+    logger.info({ improper: improper }, 'JSON job import improper entries');
     const repairResult = await this.postImportRepair.execute(improper);
     const repairedCount = repairResult.repaired.length;
 
