@@ -89,6 +89,20 @@ export class InMemoryJobRepository implements IJobRepository {
     return [...this.jobs.values()].filter((job) => job.status === status);
   }
 
+  async findSubmittedJobsBetween(
+    from: Date,
+    toExclusive: Date
+  ): Promise<Job[]> {
+    const fromMs = from.getTime();
+    const toMs = toExclusive.getTime();
+    return [...this.jobs.values()].filter(
+      (job) =>
+        job.status === JobStatus.SUBMITTED &&
+        job.updatedAt.getTime() >= fromMs &&
+        job.updatedAt.getTime() < toMs
+    );
+  }
+
   async findById(id: string): Promise<Job | null> {
     return this.jobs.get(id) ?? null;
   }

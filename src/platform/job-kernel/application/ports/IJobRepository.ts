@@ -28,6 +28,9 @@ export interface IJobRepository {
 
   findByStatus(status: JobStatus): Promise<Job[]>;
 
+  /** SUBMITTED jobs whose updatedAt is in [from, toExclusive). */
+  findSubmittedJobsBetween(from: Date, toExclusive: Date): Promise<Job[]>;
+
   findById(id: string): Promise<Job | null>;
 
   findByApplicationUrl(applicationUrl: string): Promise<Job | null>;

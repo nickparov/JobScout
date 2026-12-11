@@ -130,6 +130,23 @@ export class SequelizeJobRepository implements IJobRepository {
     return rows.map(mapModel);
   }
 
+  async findSubmittedJobsBetween(
+    from: Date,
+    toExclusive: Date
+  ): Promise<Job[]> {
+    const rows = await JobModel.findAll({
+      where: {
+        status: JobStatus.SUBMITTED,
+        updated_at: {
+          [Op.gte]: from.toISOString(),
+          [Op.lt]: toExclusive.toISOString(),
+        },
+      },
+      order: [['updated_at', 'ASC']],
+    });
+    return rows.map(mapModel);
+  }
+
   async findById(id: string): Promise<Job | null> {
     const row = await JobModel.findByPk(id);
     return row ? mapModel(row) : null;

@@ -126,8 +126,29 @@ export interface SubmittedDayCount {
   external: number;
 }
 
+export type StatsGrain = 'day' | 'week' | 'month';
+
+export interface SubmittedPeriodStats {
+  grain: StatsGrain;
+  anchor: string;
+  from: string;
+  to: string;
+  days: SubmittedDayCount[];
+  today: string;
+  externalToday: number;
+}
+
 export interface SubmittedWeeklyStats {
   days: SubmittedDayCount[];
+}
+
+export function fetchSubmittedPeriod(query: {
+  grain: StatsGrain;
+  anchor?: string;
+}): Promise<SubmittedPeriodStats> {
+  const params = new URLSearchParams({ grain: query.grain });
+  if (query.anchor) params.set('anchor', query.anchor);
+  return request<SubmittedPeriodStats>(`/api/stats/submitted?${params}`);
 }
 
 export function fetchSubmittedWeekly(): Promise<SubmittedWeeklyStats> {

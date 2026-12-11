@@ -13,6 +13,7 @@ import { createRunsRouter } from './modules/discovery/presentation/http/runsRout
 import { createDiscoveryStack } from './modules/discovery/wiring/createDiscoveryStack.js';
 import type { AddExternalSubmissions } from './modules/stats/application/use-cases/AddExternalSubmissions.js';
 import type { DecreaseExternalSubmissions } from './modules/stats/application/use-cases/DecreaseExternalSubmissions.js';
+import type { GetSubmittedPeriodStats } from './modules/stats/application/use-cases/GetSubmittedPeriodStats.js';
 import type { GetSubmittedWeeklyStats } from './modules/stats/application/use-cases/GetSubmittedWeeklyStats.js';
 import { createStatsRouter } from './modules/stats/presentation/http/statsRouter.js';
 import { createStatsStack } from './modules/stats/wiring/createStatsStack.js';
@@ -44,6 +45,7 @@ export interface ApiContext {
   batchJobActions: BatchJobActions;
   importJobsFromUrlFile: ImportJobsFromUrlFile;
   importJobsFromJsonFile: ImportJobsFromJsonFile;
+  getSubmittedPeriodStats: GetSubmittedPeriodStats;
   getSubmittedWeeklyStats: GetSubmittedWeeklyStats;
   addExternalSubmissions: AddExternalSubmissions;
   decreaseExternalSubmissions: DecreaseExternalSubmissions;
@@ -115,6 +117,7 @@ export async function createApiApp(
       {
         path: '/api/stats',
         router: createStatsRouter({
+          getSubmittedPeriodStats: stats.getSubmittedPeriodStats,
           getSubmittedWeeklyStats: stats.getSubmittedWeeklyStats,
           addExternalSubmissions: stats.addExternalSubmissions,
           decreaseExternalSubmissions: stats.decreaseExternalSubmissions,
@@ -146,6 +149,7 @@ export async function createApiApp(
     sequelize,
     repository,
     ...jobsBoard,
+    getSubmittedPeriodStats: stats.getSubmittedPeriodStats,
     getSubmittedWeeklyStats: stats.getSubmittedWeeklyStats,
     addExternalSubmissions: stats.addExternalSubmissions,
     decreaseExternalSubmissions: stats.decreaseExternalSubmissions,

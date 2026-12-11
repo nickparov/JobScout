@@ -6,6 +6,7 @@ import { JobSource } from '../../src/platform/job-kernel/domain/enums/JobSource.
 import { JobStatus } from '../../src/platform/job-kernel/domain/enums/JobStatus.js';
 import { initSequelizeModels } from '../../src/initSequelizeModels.js';
 import { openSequelize } from '../../src/platform/persistence/sequelize.js';
+import { JobModel } from '../../src/modules/jobs/infrastructure/persistence/JobModel.js';
 import { SequelizeJobRepository } from '../../src/modules/jobs/infrastructure/persistence/SequelizeJobRepository.js';
 
 describe('SequelizeJobRepository', () => {
@@ -121,5 +122,49 @@ describe('SequelizeJobRepository', () => {
 
     expect(await repo.deleteById(first.job.id)).toBe(true);
     expect(await repo.findById(first.job.id)).toBeNull();
+  });
+
+  it('findSubmittedJobsBetween filters SUBMITTED by updated_at ISO range', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jobscout-seq-submitted-range-'));
+    dirs.push(dir);
+    const sequelize = await openSequelize(join(dir, 'jobs.db'), {
+      initModels: initSequelizeModels,
+    });
+    sequelizes.push(sequelize);
+    const repo = new SequelizeJobRepository();
+
+    const inRange = await repo.upsertDiscoveredJob({
+      source: JobSource.EXTERNAL,
+      externalId: 'in-range',
+      title: 'In Range',
+      company: 'Acme',
+      applicationUrl: 'https://example.com/in-range',
+    });
+    const outOfRange = await repo.upsertDiscoveredJob({
+      source: JobSource.EXTERNAL,
+      externalId: 'out-of-range',
+      title: 'Out Of Range',
+      company: 'Acme',
+      applicationUrl: 'https://example.com/out-of-range',
+    });
+
+    await repo.updateStatus(inRange.job.id, JobStatus.SUBMITTED);
+    await repo.updateStatus(outOfRange.job.id, JobStatus.SUBMITTED);
+
+    await JobModel.update(
+      { updated_at: '2026-11-28T18:00:00.000Z' },
+      { where: { id: inRange.job.id } }
+    );
+    await JobModel.update(
+      { updated_at: '2026-11-20T12:00:00.000Z' },
+      { where: { id: outOfRange.job.id } }
+    );
+
+    const found = await repo.findSubmittedJobsBetween(
+      new Date('2026-11-23T06:00:00.000Z'),
+      new Date('2026-11-30T06:00:00.000Z')
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]?.id).toBe(inRange.job.id);
   });
 });
