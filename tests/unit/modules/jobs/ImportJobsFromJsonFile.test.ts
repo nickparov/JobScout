@@ -7,6 +7,7 @@ import { LlmBatchRepairStep } from '../../../../src/modules/jobs/application/ser
 import { PostImportJobRepairService } from '../../../../src/modules/jobs/application/services/postImport/PostImportJobRepairService.js';
 import { ImportJobsFromJsonFile } from '../../../../src/modules/jobs/application/use-cases/ImportJobsFromJsonFile.js';
 import { InMemoryJobRepository } from '../../../../src/modules/jobs/infrastructure/persistence/InMemoryJobRepository.js';
+import { InMemoryJsonImportUploadStore } from '../../../../src/modules/jobs/infrastructure/persistence/InMemoryJsonImportUploadStore.js';
 import type { ILlmObjectGenerator } from '../../../../src/platform/llm/application/ports/ILlmObjectGenerator.js';
 import { JobSource } from '../../../../src/platform/job-kernel/domain/enums/JobSource.js';
 import { JobStatus } from '../../../../src/platform/job-kernel/domain/enums/JobStatus.js';
@@ -216,5 +217,31 @@ describe('ImportJobsFromJsonFile', () => {
         content: '[]',
       })
     ).rejects.toThrow(/exactly one/);
+  });
+
+  it('records an upload timeline when an upload store is provided', async () => {
+    const path = writeJobs([
+      {
+        title: 'Good',
+        company: 'Acme',
+        applicationUrl: 'https://example.com/good',
+      },
+      { title: 'Broken', company: 'Acme' },
+    ]);
+    const repo = new InMemoryJobRepository();
+    const uploads = new InMemoryJsonImportUploadStore();
+    const result = await new ImportJobsFromJsonFile(
+      repo,
+      new PostImportJobRepairService(),
+      uploads
+    ).execute({ filePath: path });
+
+    expect(result.uploadId).toBeTruthy();
+    const detail = await uploads.getUploadWithEvents(result.uploadId!);
+    expect(detail?.status).toBe('completed');
+    expect(detail?.counters.invalid).toBe(1);
+    expect(detail?.events.some((e) => e.eventType === 'started')).toBe(true);
+    expect(detail?.events.some((e) => e.eventType === 'entry_invalid')).toBe(true);
+    expect(detail?.events.some((e) => e.eventType === 'finished')).toBe(true);
   });
 });

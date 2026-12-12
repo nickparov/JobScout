@@ -112,6 +112,7 @@ export async function createApiApp(
           batchJobActions: jobsBoard.batchJobActions,
           importJobsFromUrlFile: jobsBoard.importJobsFromUrlFile,
           importJobsFromJsonFile: jobsBoard.importJobsFromJsonFile,
+          jsonImportUploadStore: jobsBoard.jsonImportUploadStore,
         }),
       },
       {

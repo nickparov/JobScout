@@ -1,4 +1,5 @@
 import type { DiscoveredJob } from '../../../../../platform/job-kernel/domain/entities/Job.js';
+import type { IImportUploadTrace } from '../../ports/IImportUploadTrace.js';
 
 /** One JSON import row that failed initial parse. */
 export type ImproperImportEntry = {
@@ -11,6 +12,8 @@ export type ImproperImportEntry = {
 export type PostImportRepairContext = {
   improper: ImproperImportEntry[];
   repaired: DiscoveredJob[];
+  /** Optional run-scoped tracer for Import Debug persistence. */
+  trace?: IImportUploadTrace;
 };
 
 export interface PostImportPipelineStep {

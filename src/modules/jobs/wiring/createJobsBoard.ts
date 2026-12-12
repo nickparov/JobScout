@@ -7,8 +7,14 @@ import { ImportJobsFromUrlFile } from '../application/use-cases/ImportJobsFromUr
 import { ListJobs } from '../application/use-cases/ListJobs.js';
 import { MarkJobApplied } from '../application/use-cases/MarkJobApplied.js';
 import { UnmarkJobPending } from '../application/use-cases/UnmarkJobPending.js';
-import { LlmBatchRepairStep } from '../application/services/postImport/LlmBatchRepairStep.js';
+import type { IJsonImportUploadStore } from '../application/ports/IJsonImportUploadStore.js';
+import {
+  LLM_BATCH_REPAIR_CONCURRENCY,
+  LLM_BATCH_REPAIR_SIZE,
+  LlmBatchRepairStep,
+} from '../application/services/postImport/LlmBatchRepairStep.js';
 import { PostImportJobRepairService } from '../application/services/postImport/PostImportJobRepairService.js';
+import { SequelizeJsonImportUploadStore } from '../infrastructure/persistence/SequelizeJsonImportUploadStore.js';
 
 export interface JobsBoard {
   listJobs: ListJobs;
@@ -18,20 +24,34 @@ export interface JobsBoard {
   batchJobActions: BatchJobActions;
   importJobsFromUrlFile: ImportJobsFromUrlFile;
   importJobsFromJsonFile: ImportJobsFromJsonFile;
+  jsonImportUploadStore: IJsonImportUploadStore;
 }
 
 export interface CreateJobsBoardOptions {
   /** When set, JSON import runs LLM batch repair on improper entries. */
   llmObjectGenerator?: ILlmObjectGenerator | null;
+  jsonImportUploadStore?: IJsonImportUploadStore;
+  repairBatchSize?: number;
+  repairConcurrency?: number;
 }
 
 export function createJobsBoard(
   jobRepository: IJobRepository,
   options: CreateJobsBoardOptions = {}
 ): JobsBoard {
+  const repairBatchSize = options.repairBatchSize ?? LLM_BATCH_REPAIR_SIZE;
+  const repairConcurrency =
+    options.repairConcurrency ?? LLM_BATCH_REPAIR_CONCURRENCY;
+  const jsonImportUploadStore =
+    options.jsonImportUploadStore ?? new SequelizeJsonImportUploadStore();
+
   const postImportRepair = options.llmObjectGenerator
     ? new PostImportJobRepairService([
-        new LlmBatchRepairStep(options.llmObjectGenerator),
+        new LlmBatchRepairStep(
+          options.llmObjectGenerator,
+          repairBatchSize,
+          repairConcurrency
+        ),
       ])
     : new PostImportJobRepairService();
 
@@ -42,6 +62,13 @@ export function createJobsBoard(
     unmarkJobPending: new UnmarkJobPending(jobRepository),
     batchJobActions: new BatchJobActions(jobRepository),
     importJobsFromUrlFile: new ImportJobsFromUrlFile(jobRepository),
-    importJobsFromJsonFile: new ImportJobsFromJsonFile(jobRepository, postImportRepair),
+    importJobsFromJsonFile: new ImportJobsFromJsonFile(
+      jobRepository,
+      postImportRepair,
+      jsonImportUploadStore,
+      repairBatchSize,
+      repairConcurrency
+    ),
+    jsonImportUploadStore,
   };
 }

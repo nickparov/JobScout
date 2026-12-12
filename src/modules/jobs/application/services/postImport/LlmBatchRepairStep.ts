@@ -3,13 +3,15 @@ import type { DiscoveredJob } from '../../../../../platform/job-kernel/domain/en
 import type { ILlmObjectGenerator } from '../../../../../platform/llm/application/ports/ILlmObjectGenerator.js';
 import { logger } from '../../../../../platform/logging/logger.js';
 import { parseJobImportEntry } from '../../util/parseJobImportEntry.js';
+import { mapPool } from './mapPool.js';
 import type {
   ImproperImportEntry,
   PostImportPipelineStep,
   PostImportRepairContext,
 } from './types.js';
 
-export const LLM_BATCH_REPAIR_MAX = 30;
+export const LLM_BATCH_REPAIR_SIZE = 5;
+export const LLM_BATCH_REPAIR_CONCURRENCY = 4;
 
 const LOG_PREFIX = '[ LlmBatchRepairStep ]';
 
@@ -66,6 +68,12 @@ Rules:
 - If a record is completely off-schema or cannot be fixed without inventing data, omit it from "fixed".
 - Return only rows you corrected. Preserve the original index for each fixed row.`;
 
+type BatchWorkerResult = {
+  accepted: DiscoveredJob[];
+  acceptedIndexes: number[];
+  failed: boolean;
+};
+
 function chunkEntries<T>(items: T[], size: number): T[][] {
   const chunks: T[][] = [];
   for (let i = 0; i < items.length; i += size) {
@@ -108,18 +116,25 @@ function toDiscoveredJob(
   return parseJobImportEntry(stripNulls(wire));
 }
 
-/** Batched structured LLM repair of improper import entries (max 30 per call). */
+/** Parallel structured LLM repair of improper import entries (batch size 5 by default). */
 export class LlmBatchRepairStep implements PostImportPipelineStep {
   readonly name = 'llm-batch-repair';
 
   constructor(
     private readonly llm: ILlmObjectGenerator,
-    private readonly batchSize = LLM_BATCH_REPAIR_MAX
+    private readonly batchSize = LLM_BATCH_REPAIR_SIZE,
+    private readonly concurrency = LLM_BATCH_REPAIR_CONCURRENCY
   ) {}
 
   async execute(ctx: PostImportRepairContext): Promise<PostImportRepairContext> {
     if (ctx.improper.length === 0) {
       logger.info(`${LOG_PREFIX} skipped; no improper entries`);
+      await ctx.trace?.append({
+        level: 'info',
+        step: this.name,
+        eventType: 'skipped',
+        message: 'No improper entries to repair',
+      });
       return ctx;
     }
 
@@ -129,102 +144,44 @@ export class LlmBatchRepairStep implements PostImportPipelineStep {
         improper: ctx.improper.length,
         alreadyRepaired: ctx.repaired.length,
         batchSize: this.batchSize,
+        concurrency: this.concurrency,
         batchCount: batches.length,
       },
       `${LOG_PREFIX} started`
     );
+    await ctx.trace?.append({
+      level: 'info',
+      step: this.name,
+      eventType: 'started',
+      message: `Repairing ${ctx.improper.length} improper entries`,
+      payload: {
+        improper: ctx.improper.length,
+        batchSize: this.batchSize,
+        concurrency: this.concurrency,
+        batchCount: batches.length,
+      },
+    });
 
-    const repaired: DiscoveredJob[] = [...ctx.repaired];
+    const batchResults = await mapPool(
+      batches,
+      this.concurrency,
+      (batch, batchIndex) => this.repairBatch(batch, batchIndex, batches.length, ctx)
+    );
+
     const remainingByIndex = new Map<number, ImproperImportEntry>(
       ctx.improper.map((entry) => [entry.index, entry])
     );
+    const repaired: DiscoveredJob[] = [...ctx.repaired];
     let acceptedThisStep = 0;
 
-    for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
-      const batch = batches[batchIndex] as ImproperImportEntry[];
-      logger.info(
-        {
-          batchIndex: batchIndex + 1,
-          batchCount: batches.length,
-          batchSize: batch.length,
-          indexes: batch.map((item) => item.index),
-        },
-        `${LOG_PREFIX} requesting structured fix`
-      );
-
-      try {
-        const { object } = await this.llm.generateObject({
-          system: SYSTEM_PROMPT,
-          schema: repairBatchSchema,
-          schemaName: 'JobImportRepairBatch',
-          schemaDescription:
-            'DiscoveredJob-shaped fixed import rows; omit unfixable rows from fixed.',
-          prompt: [
-            'Repair these invalid job import entries when possible.',
-            'Each fixed.entry must use the DiscoveredJob import field set; unused optionals must be null.',
-            'Input JSON:',
-            JSON.stringify(
-              batch.map((item) => ({
-                index: item.index,
-                reason: item.reason,
-                entry: item.raw,
-              }))
-            ),
-          ].join('\n'),
-        });
-
-        logger.info(
-          {
-            batchIndex: batchIndex + 1,
-            proposedFixed: object.fixed.length,
-            indexes: object.fixed.map((item) => item.index),
-          },
-          `${LOG_PREFIX} received structured fix`
-        );
-
-        for (const fixed of object.fixed) {
-          const mapped = toDiscoveredJob(fixed.entry);
-          if (!mapped.ok) {
-            logger.warn(
-              { index: fixed.index, reason: mapped.reason },
-              `${LOG_PREFIX} repaired entry still invalid`
-            );
-            continue;
-          }
-          if (!remainingByIndex.has(fixed.index)) {
-            logger.warn(
-              { index: fixed.index },
-              `${LOG_PREFIX} repaired entry index not in current improper set`
-            );
-            continue;
-          }
-          const job = mapped.job;
-          remainingByIndex.delete(fixed.index);
-          repaired.push(job);
-          acceptedThisStep += 1;
-          logger.info(
-            {
-              index: fixed.index,
-              title: job.title,
-              company: job.company,
-              applicationUrl: job.applicationUrl,
-              source: job.source,
-              externalId: job.externalId,
-            },
-            `${LOG_PREFIX} entry repaired as DiscoveredJob`
-          );
-        }
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        logger.warn(
-          {
-            err: message,
-            batchIndex: batchIndex + 1,
-            batchSize: batch.length,
-            indexes: batch.map((item) => item.index),
-          },
-          `${LOG_PREFIX} batch failed; leaving batch improper`
-        );
+    for (const result of batchResults) {
+      for (let i = 0; i < result.accepted.length; i += 1) {
+        const job = result.accepted[i] as DiscoveredJob;
+        const index = result.acceptedIndexes[i] as number;
+        if (!remainingByIndex.has(index)) continue;
+        remainingByIndex.delete(index);
+        repaired.push(job);
+        acceptedThisStep += 1;
       }
     }
 
@@ -237,10 +194,172 @@ export class LlmBatchRepairStep implements PostImportPipelineStep {
       },
       `${LOG_PREFIX} finished`
     );
+    await ctx.trace?.append({
+      level: 'info',
+      step: this.name,
+      eventType: 'finished',
+      message: `Accepted ${acceptedThisStep}; ${remaining.length} still improper`,
+      payload: {
+        acceptedThisStep,
+        repairedTotal: repaired.length,
+        remainingImproper: remaining.length,
+      },
+    });
 
     return {
       improper: remaining,
       repaired,
+      trace: ctx.trace,
     };
+  }
+
+  private async repairBatch(
+    batch: ImproperImportEntry[],
+    batchIndex: number,
+    batchCount: number,
+    ctx: PostImportRepairContext
+  ): Promise<BatchWorkerResult> {
+    const indexes = batch.map((item) => item.index);
+    logger.info(
+      {
+        batchIndex: batchIndex + 1,
+        batchCount,
+        batchSize: batch.length,
+        indexes,
+      },
+      `${LOG_PREFIX} requesting structured fix`
+    );
+    await ctx.trace?.append({
+      level: 'info',
+      step: this.name,
+      eventType: 'batch_request',
+      message: `Requesting fix for batch ${batchIndex + 1}/${batchCount}`,
+      payload: { batchIndex: batchIndex + 1, batchCount, batchSize: batch.length, indexes },
+    });
+
+    try {
+      const { object } = await this.llm.generateObject({
+        system: SYSTEM_PROMPT,
+        schema: repairBatchSchema,
+        schemaName: 'JobImportRepairBatch',
+        schemaDescription:
+          'DiscoveredJob-shaped fixed import rows; omit unfixable rows from fixed.',
+        prompt: [
+          'Repair these invalid job import entries when possible.',
+          'Each fixed.entry must use the DiscoveredJob import field set; unused optionals must be null.',
+          'Input JSON:',
+          JSON.stringify(
+            batch.map((item) => ({
+              index: item.index,
+              reason: item.reason,
+              entry: item.raw,
+            }))
+          ),
+        ].join('\n'),
+      });
+
+      logger.info(
+        {
+          batchIndex: batchIndex + 1,
+          proposedFixed: object.fixed.length,
+          indexes: object.fixed.map((item) => item.index),
+        },
+        `${LOG_PREFIX} received structured fix`
+      );
+      await ctx.trace?.append({
+        level: 'info',
+        step: this.name,
+        eventType: 'batch_response',
+        message: `Received ${object.fixed.length} proposed fixes for batch ${batchIndex + 1}`,
+        payload: {
+          batchIndex: batchIndex + 1,
+          proposedFixed: object.fixed.length,
+          indexes: object.fixed.map((item) => item.index),
+        },
+      });
+
+      const accepted: DiscoveredJob[] = [];
+      const acceptedIndexes: number[] = [];
+      const batchIndexSet = new Set(indexes);
+
+      for (const fixed of object.fixed) {
+        const mapped = toDiscoveredJob(fixed.entry);
+        if (!mapped.ok) {
+          logger.warn(
+            { index: fixed.index, reason: mapped.reason },
+            `${LOG_PREFIX} repaired entry still invalid`
+          );
+          await ctx.trace?.append({
+            level: 'warn',
+            step: this.name,
+            eventType: 'entry_rejected',
+            message: `Repaired entry still invalid at index ${fixed.index}`,
+            payload: { index: fixed.index, reason: mapped.reason },
+          });
+          continue;
+        }
+        if (!batchIndexSet.has(fixed.index)) {
+          logger.warn(
+            { index: fixed.index },
+            `${LOG_PREFIX} repaired entry index not in current improper set`
+          );
+          await ctx.trace?.append({
+            level: 'warn',
+            step: this.name,
+            eventType: 'entry_rejected',
+            message: `Repaired entry index ${fixed.index} not in batch`,
+            payload: { index: fixed.index },
+          });
+          continue;
+        }
+        const job = mapped.job;
+        accepted.push(job);
+        acceptedIndexes.push(fixed.index);
+        logger.info(
+          {
+            index: fixed.index,
+            title: job.title,
+            company: job.company,
+            applicationUrl: job.applicationUrl,
+            source: job.source,
+            externalId: job.externalId,
+          },
+          `${LOG_PREFIX} entry repaired as DiscoveredJob`
+        );
+        await ctx.trace?.append({
+          level: 'info',
+          step: this.name,
+          eventType: 'entry_repaired',
+          message: `Repaired index ${fixed.index}: ${job.title}`,
+          payload: {
+            index: fixed.index,
+            title: job.title,
+            company: job.company,
+            applicationUrl: job.applicationUrl,
+          },
+        });
+      }
+
+      return { accepted, acceptedIndexes, failed: false };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.warn(
+        {
+          err: message,
+          batchIndex: batchIndex + 1,
+          batchSize: batch.length,
+          indexes,
+        },
+        `${LOG_PREFIX} batch failed; leaving batch improper`
+      );
+      await ctx.trace?.append({
+        level: 'error',
+        step: this.name,
+        eventType: 'batch_failed',
+        message: `Batch ${batchIndex + 1} failed: ${message}`,
+        payload: { batchIndex: batchIndex + 1, batchSize: batch.length, indexes, error: message },
+      });
+      return { accepted: [], acceptedIndexes: [], failed: true };
+    }
   }
 }

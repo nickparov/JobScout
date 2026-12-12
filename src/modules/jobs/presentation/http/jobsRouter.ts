@@ -9,6 +9,7 @@ import type { ImportJobsFromUrlFile } from '../../application/use-cases/ImportJo
 import type { ListJobs } from '../../application/use-cases/ListJobs.js';
 import type { MarkJobApplied } from '../../application/use-cases/MarkJobApplied.js';
 import type { UnmarkJobPending } from '../../application/use-cases/UnmarkJobPending.js';
+import type { IJsonImportUploadStore } from '../../application/ports/IJsonImportUploadStore.js';
 import { toJobDto } from './jobDto.js';
 
 const listQuerySchema = z.object({
@@ -47,6 +48,7 @@ export interface JobsRouterDeps {
   batchJobActions: BatchJobActions;
   importJobsFromUrlFile: ImportJobsFromUrlFile;
   importJobsFromJsonFile: ImportJobsFromJsonFile;
+  jsonImportUploadStore: IJsonImportUploadStore;
 }
 
 export function createJobsRouter(deps: JobsRouterDeps): Router {
@@ -120,6 +122,34 @@ export function createJobsRouter(deps: JobsRouterDeps): Router {
           return;
         }
       }
+      next(err);
+    }
+  });
+
+  router.get('/import-uploads', async (req, res, next) => {
+    try {
+      const limitRaw = req.query.limit;
+      const limit =
+        typeof limitRaw === 'string' && Number.isFinite(Number(limitRaw))
+          ? Number(limitRaw)
+          : 50;
+      const items = await deps.jsonImportUploadStore.listUploads(limit);
+      res.json({ items });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/import-uploads/:id', async (req, res, next) => {
+    try {
+      const { id } = idParamsSchema.parse(req.params);
+      const detail = await deps.jsonImportUploadStore.getUploadWithEvents(id);
+      if (!detail) {
+        res.status(404).json({ error: 'Import upload not found' });
+        return;
+      }
+      res.json(detail);
+    } catch (err) {
       next(err);
     }
   });

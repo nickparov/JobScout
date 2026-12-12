@@ -56,6 +56,7 @@ async function migrate(sequelize: Sequelize): Promise<void> {
     { id: '004_drop_application_attempts', file: '004_drop_application_attempts.sql' },
     { id: '005_discover_runs', file: '005_discover_runs.sql' },
     { id: '006_external_submission_days', file: '006_external_submission_days.sql' },
+    { id: '007_json_import_uploads', file: '007_json_import_uploads.sql' },
   ];
 
   for (const migration of migrations) {

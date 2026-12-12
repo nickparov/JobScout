@@ -96,8 +96,14 @@ describe('PostImportJobRepairService', () => {
 });
 
 describe('LlmBatchRepairStep', () => {
-  it('chunks at 30 and reparses fixed entries', async () => {
+  it('chunks at 5 and reparses fixed entries in parallel', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
     const generateObject = vi.fn(async ({ prompt }: { prompt: string }) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      inFlight -= 1;
       const match = prompt.match(/Input JSON:\n([\s\S]+)$/);
       const batch = JSON.parse(match?.[1] ?? '[]') as Array<{ index: number }>;
       return {
@@ -116,9 +122,9 @@ describe('LlmBatchRepairStep', () => {
     });
 
     const llm = { generateObject } as unknown as ILlmObjectGenerator;
-    const step = new LlmBatchRepairStep(llm, 30);
+    const step = new LlmBatchRepairStep(llm, 5, 4);
 
-    const entries: ImproperImportEntry[] = Array.from({ length: 31 }, (_, i) =>
+    const entries: ImproperImportEntry[] = Array.from({ length: 12 }, (_, i) =>
       improper({
         index: i + 1,
         reason: 'invalid sponsorshipStatus: "AVAILABLE"',
@@ -133,8 +139,9 @@ describe('LlmBatchRepairStep', () => {
 
     const result = await step.execute({ improper: entries, repaired: [] });
 
-    expect(generateObject).toHaveBeenCalledTimes(2);
-    expect(result.repaired).toHaveLength(31);
+    expect(generateObject).toHaveBeenCalledTimes(3);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(result.repaired).toHaveLength(12);
     expect(result.improper).toEqual([]);
 
     const first = result.repaired[0];

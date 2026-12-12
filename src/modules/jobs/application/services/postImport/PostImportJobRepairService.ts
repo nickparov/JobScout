@@ -1,3 +1,4 @@
+import type { IImportUploadTrace } from '../../ports/IImportUploadTrace.js';
 import type {
   ImproperImportEntry,
   PostImportPipelineStep,
@@ -11,10 +12,14 @@ import type {
 export class PostImportJobRepairService {
   constructor(private readonly steps: PostImportPipelineStep[] = []) {}
 
-  async execute(improper: ImproperImportEntry[]): Promise<PostImportRepairContext> {
+  async execute(
+    improper: ImproperImportEntry[],
+    options: { trace?: IImportUploadTrace } = {}
+  ): Promise<PostImportRepairContext> {
     let ctx: PostImportRepairContext = {
       improper: [...improper],
       repaired: [],
+      trace: options.trace,
     };
     for (const step of this.steps) {
       ctx = await step.execute(ctx);

@@ -118,6 +118,64 @@ export interface ImportJobsResult {
   unique: number;
   inserted: number;
   rediscovered: number;
+  uploadId?: string;
+}
+
+export type JsonImportUploadStatus = 'running' | 'completed' | 'failed';
+
+export interface JsonImportUploadCounters {
+  read: number;
+  invalid: number;
+  repaired: number;
+  duplicates: number;
+  unique: number;
+  inserted: number;
+  rediscovered: number;
+}
+
+export interface JsonImportUploadSummary {
+  id: string;
+  label: string;
+  status: JsonImportUploadStatus;
+  startedAt: string;
+  finishedAt: string | null;
+  error: string | null;
+  counters: JsonImportUploadCounters;
+  repairBatchSize: number;
+  repairConcurrency: number;
+  updatedAt: string;
+}
+
+export interface JsonImportUploadEvent {
+  id: string;
+  uploadId: string;
+  seq: number;
+  createdAt: string;
+  level: 'info' | 'warn' | 'error';
+  step: string;
+  eventType: string;
+  message: string;
+  payload: Record<string, unknown> | null;
+}
+
+export interface JsonImportUploadDetail extends JsonImportUploadSummary {
+  events: JsonImportUploadEvent[];
+}
+
+export function fetchImportUploads(
+  limit = 50
+): Promise<{ items: JsonImportUploadSummary[] }> {
+  return request<{ items: JsonImportUploadSummary[] }>(
+    `/api/jobs/import-uploads?limit=${limit}`
+  );
+}
+
+export function fetchImportUpload(
+  id: string
+): Promise<JsonImportUploadDetail> {
+  return request<JsonImportUploadDetail>(
+    `/api/jobs/import-uploads/${encodeURIComponent(id)}`
+  );
 }
 
 export interface SubmittedDayCount {
