@@ -20,6 +20,11 @@ function initialStatus(job: DiscoveredJob): JobStatus {
   return job.applicationUrl ? JobStatus.PENDING : JobStatus.DISCOVERED;
 }
 
+/** Strip LIKE wildcards so user input is a literal substring (SQLite). */
+function sanitizeLikeLiteral(term: string): string {
+  return term.replace(/[%_]/g, '');
+}
+
 function mapModel(row: JobModel): Job {
   return {
     id: row.id,
@@ -186,8 +191,26 @@ export class SequelizeJobRepository implements IJobRepository {
         ? ['discovered_at', 'DESC']
         : ['status', 'ASC'];
 
+    const where: Record<string | symbol, unknown> = {
+      status: { [Op.in]: query.statuses },
+    };
+    const q = query.q?.trim();
+    if (q) {
+      const literal = sanitizeLikeLiteral(q);
+      if (literal.length > 0) {
+        const pattern = `%${literal}%`;
+        where[Op.or] = [
+          { title: { [Op.like]: pattern } },
+          { company: { [Op.like]: pattern } },
+          { location: { [Op.like]: pattern } },
+          { source: { [Op.like]: pattern } },
+          { application_url: { [Op.like]: pattern } },
+        ];
+      }
+    }
+
     const { rows, count } = await JobModel.findAndCountAll({
-      where: { status: { [Op.in]: query.statuses } },
+      where,
       order: [[sortColumn, sortDir], secondaryOrder],
       limit: query.limit,
       offset: query.offset,

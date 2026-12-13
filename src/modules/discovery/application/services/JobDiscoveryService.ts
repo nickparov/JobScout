@@ -34,7 +34,17 @@ export interface DiscoverOptions {
   signal?: AbortSignal;
   persist?: boolean;
   adapterConcurrency?: number;
-  onJob?: (job: DiscoveredJob & { status: JobStatus; filterReason: string }) => void;
+  /** Fired only for newly inserted jobs; `id` is the persisted job id. */
+  onJob?: (
+    job: DiscoveredJob & { id: string; status: JobStatus; filterReason: string }
+  ) => void;
+  /** Absolute live counters for Ops polling (not only on run complete). */
+  onCounters?: (counters: {
+    inserted: number;
+    rediscovered: number;
+    filteredOut: number;
+    duplicates: number;
+  }) => void;
   onProgress?: (line: string) => void;
 }
 
@@ -124,10 +134,49 @@ export class JobDiscoveryService {
     }
 
     const state = {
+      /** Claimed insert slots (in-flight + confirmed); caps concurrent overshoot. */
       inserted: 0,
       targetMet: false,
       cancelled: false,
       eligibleBySource: new Map<string, number>(),
+    };
+
+    // Synchronous claim/release — must run before any await so parallel adapters
+    // cannot both pass a "still under max" check and then both persist.
+    const tryClaimInsertSlot = (
+      source: JobSource,
+      fairShare: boolean
+    ): 'ok' | 'target' | 'soft_ceiling' => {
+      if (state.targetMet || state.inserted >= maxResults) {
+        state.targetMet = true;
+        return 'target';
+      }
+      if (fairShare) {
+        const contributed = state.eligibleBySource.get(source) ?? 0;
+        if (contributed >= softCeiling) {
+          return 'soft_ceiling';
+        }
+      }
+      state.inserted += 1;
+      state.eligibleBySource.set(
+        source,
+        (state.eligibleBySource.get(source) ?? 0) + 1
+      );
+      if (state.inserted >= maxResults) {
+        state.targetMet = true;
+      }
+      return 'ok';
+    };
+
+    const releaseInsertSlot = (source: JobSource): void => {
+      state.inserted = Math.max(0, state.inserted - 1);
+      const contributed = state.eligibleBySource.get(source) ?? 0;
+      if (contributed > 0) {
+        state.eligibleBySource.set(source, contributed - 1);
+      }
+      if (state.inserted < maxResults) {
+        state.targetMet = false;
+      }
     };
 
     // One discover() per adapter for the whole run — deepen continues these iterators.
@@ -144,6 +193,17 @@ export class JobDiscoveryService {
     progress(
       `Discover start adapters=${selected.length} concurrency=${concurrency} softCeiling=${softCeiling} maxNew=${maxResults}`
     );
+
+    const publishCounters = (force = false) => {
+      if (!options.onCounters) return;
+      if (!force && result.recordsRetrieved % HEARTBEAT_EVERY !== 0) return;
+      options.onCounters({
+        inserted: result.inserted,
+        rediscovered: result.rediscovered,
+        filteredOut: result.filteredOut,
+        duplicates: result.duplicates,
+      });
+    };
 
     const drainSession = async (
       session: AdapterSession,
@@ -227,6 +287,7 @@ export class JobDiscoveryService {
           if (this.deduplicationService.isDuplicate(job)) {
             stats.duplicates += 1;
             result.duplicates += 1;
+            publishCounters();
             if (result.recordsRetrieved % HEARTBEAT_EVERY === 0) {
               progress(
                 `Heartbeat retrieved=${result.recordsRetrieved} inserted=${result.inserted} filtered=${result.filteredOut} duplicates=${result.duplicates}`
@@ -242,6 +303,7 @@ export class JobDiscoveryService {
             if (outcome.reason === 'previously_applied') {
               result.previouslyApplied += 1;
             }
+            publishCounters();
             if (result.recordsRetrieved % HEARTBEAT_EVERY === 0) {
               progress(
                 `Heartbeat retrieved=${result.recordsRetrieved} inserted=${result.inserted} filtered=${result.filteredOut} duplicates=${result.duplicates}`
@@ -252,12 +314,29 @@ export class JobDiscoveryService {
 
           const status = assignStatus(job, outcome.decision);
 
+          // Claim the insert slot synchronously before any await so concurrent
+          // adapters cannot overshoot maxResults (or the fair softCeiling).
+          const claim = tryClaimInsertSlot(adapter.source, fairShare);
+          if (claim === 'soft_ceiling') {
+            session.stopReason = 'soft_ceiling';
+            progress(
+              `Adapter ${adapter.source} soft-stop: softCeiling=${softCeiling} inserts=${state.eligibleBySource.get(adapter.source) ?? 0}`
+            );
+            break;
+          }
+          if (claim === 'target') {
+            session.stopReason = 'target';
+            break;
+          }
+
           let inserted = true;
           let persistedStatus = status;
+          let persistedJobId: string | undefined;
           if (options.persist !== false) {
             try {
               const saved = await this.jobRepository.upsertDiscoveredJob(job);
               inserted = saved.inserted;
+              persistedJobId = saved.job.id;
 
               if (outcome.decision === 'NEEDS_REVIEW') {
                 if (inserted || canUpgradeToNeedsReview(saved.job.status)) {
@@ -270,6 +349,7 @@ export class JobDiscoveryService {
                 persistedStatus = saved.job.status;
               }
             } catch (error) {
+              releaseInsertSlot(adapter.source);
               const message =
                 error instanceof Error ? error.message : String(error);
               stats.errors.push(`persist failed: ${message}`);
@@ -277,29 +357,33 @@ export class JobDiscoveryService {
               session.stopReason = 'persist_failed';
               break;
             }
+          } else {
+            persistedJobId = `dry:${job.source}:${job.externalId ?? job.applicationUrl ?? job.title}`;
           }
 
           if (!inserted) {
+            releaseInsertSlot(adapter.source);
             stats.rediscovered += 1;
             result.rediscovered += 1;
+            publishCounters(true);
             continue;
           }
 
-          options.onJob?.({
-            ...job,
-            status: persistedStatus,
-            filterReason: outcome.reason,
-          });
+          if (persistedJobId) {
+            options.onJob?.({
+              ...job,
+              id: persistedJobId,
+              status: persistedStatus,
+              filterReason: outcome.reason,
+            });
+          }
 
+          // state.inserted / eligibleBySource already claimed; confirm into result.
           stats.inserted += 1;
           stats.eligible += 1;
           result.inserted += 1;
           result.uniqueEligible += 1;
-          state.inserted += 1;
-          state.eligibleBySource.set(
-            adapter.source,
-            (state.eligibleBySource.get(adapter.source) ?? 0) + 1
-          );
+          publishCounters(true);
 
           if (outcome.decision === 'NEEDS_REVIEW') {
             result.needsReview += 1;
@@ -310,7 +394,7 @@ export class JobDiscoveryService {
             result.withoutApplicationUrl += 1;
           }
 
-          if (result.inserted >= maxResults) {
+          if (result.inserted >= maxResults || state.targetMet) {
             state.targetMet = true;
             session.stopReason = 'target';
             progress(`Target met inserted=${result.inserted}/${maxResults}`);

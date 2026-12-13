@@ -2,19 +2,21 @@ import {
   fetchImportUpload,
   fetchImportUploads,
   type JsonImportUploadDetail,
+  type JsonImportUploadEvent,
   type JsonImportUploadSummary,
 } from '../../../api';
 
 export type {
   JsonImportUploadDetail,
+  JsonImportUploadEvent,
   JsonImportUploadSummary,
 };
 
 export async function loadImportUploadList(
   limit = 50
 ): Promise<JsonImportUploadSummary[]> {
-  const { items } = await fetchImportUploads(limit);
-  return items;
+  const { runs } = await fetchImportUploads(limit);
+  return runs;
 }
 
 export function loadImportUploadDetail(

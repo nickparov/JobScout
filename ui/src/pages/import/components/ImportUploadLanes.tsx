@@ -41,12 +41,8 @@ const JOBS_DESCRIPTION: ReactNode = (
 
 type LaneKind = 'urls' | 'jobs';
 
-type ImportUploadLanesProps = {
-  onJobsImported?: (uploadId: string) => void;
-};
-
 /** Side-by-side Apply URL list and Job records upload lanes. */
-export function ImportUploadLanes({ onJobsImported }: ImportUploadLanesProps) {
+export function ImportUploadLanes() {
   const [urlFile, setUrlFile] = useState<File | null>(null);
   const [jobsFile, setJobsFile] = useState<File | null>(null);
   const [activeLane, setActiveLane] = useState<LaneKind | null>(null);
@@ -120,17 +116,13 @@ export function ImportUploadLanes({ onJobsImported }: ImportUploadLanesProps) {
     setJobsError(null);
     setJobsResult(null);
     try {
-      const result = await importJobsFile(jobsFile);
-      setJobsResult(result);
-      if (result.uploadId) {
-        onJobsImported?.(result.uploadId);
-      }
+      setJobsResult(await importJobsFile(jobsFile));
     } catch (err) {
       setJobsError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
       setActiveLane(null);
     }
-  }, [jobsFile, onJobsImported]);
+  }, [jobsFile]);
 
   const onUrlUploadClick = useCallback(() => {
     void handleUrlUpload();

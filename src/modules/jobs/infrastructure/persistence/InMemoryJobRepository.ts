@@ -12,6 +12,19 @@ function initialStatus(job: DiscoveredJob): JobStatus {
   return JobStatus.DISCOVERED;
 }
 
+function jobMatchesSearch(job: Job, q: string): boolean {
+  const haystacks = [
+    job.title,
+    job.company,
+    job.location,
+    job.source,
+    job.applicationUrl,
+  ];
+  return haystacks.some(
+    (value) => typeof value === 'string' && value.toLowerCase().includes(q)
+  );
+}
+
 export class InMemoryJobRepository implements IJobRepository {
   private readonly jobs = new Map<string, Job>();
 
@@ -127,6 +140,11 @@ export class InMemoryJobRepository implements IJobRepository {
   async listPage(query: JobListPageQuery): Promise<JobListPageResult> {
     const statusSet = new Set(query.statuses);
     let items = [...this.jobs.values()].filter((job) => statusSet.has(job.status));
+
+    const q = query.q?.trim().toLowerCase();
+    if (q) {
+      items = items.filter((job) => jobMatchesSearch(job, q));
+    }
 
     items.sort((a, b) => {
       let primary = 0;

@@ -10,6 +10,8 @@ export interface JobListPageQuery {
   sortDir: JobListSortDir;
   limit: number;
   offset: number;
+  /** Case-insensitive substring across title/company/location/source/applicationUrl. */
+  q?: string;
 }
 
 export interface JobListPageResult {

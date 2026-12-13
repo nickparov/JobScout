@@ -16,6 +16,12 @@ const listQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   sortBy: z.enum(['status', 'discoveredAt']).default('status'),
   sortDir: z.enum(['asc', 'desc']).default('asc'),
+  q: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined)),
 });
 
 const idParamsSchema = z.object({
@@ -61,6 +67,7 @@ export function createJobsRouter(deps: JobsRouterDeps): Router {
         page: query.page,
         sortBy: query.sortBy,
         sortDir: query.sortDir,
+        ...(query.q ? { q: query.q } : {}),
       });
       res.json({
         items: result.items.map(toJobDto),
@@ -133,8 +140,8 @@ export function createJobsRouter(deps: JobsRouterDeps): Router {
         typeof limitRaw === 'string' && Number.isFinite(Number(limitRaw))
           ? Number(limitRaw)
           : 50;
-      const items = await deps.jsonImportUploadStore.listUploads(limit);
-      res.json({ items });
+      const runs = await deps.jsonImportUploadStore.listUploads(limit);
+      res.json({ runs });
     } catch (err) {
       next(err);
     }

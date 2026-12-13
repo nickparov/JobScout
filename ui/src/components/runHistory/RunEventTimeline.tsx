@@ -1,13 +1,14 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type UIEvent,
 } from 'react';
-import type { JsonImportUploadEvent } from '../../../api';
-import { formatUploadWhen } from '../application/formatUpload';
+import { formatRunWhen } from './formatRunWhen';
+import type { RunHistoryEvent } from './types';
 
 const VISIBLE_COUNT = 12;
 /** Collapsed card height — used for closed rows and spacer math. */
@@ -17,8 +18,10 @@ const COLLAPSED_SLOT_PX = COLLAPSED_HEIGHT_PX + ROW_GAP_PX;
 /** Fallback until an expanded row is measured. */
 const EXPANDED_ESTIMATE_PX = 260;
 
-type ImportEventTimelineProps = {
-  events: JsonImportUploadEvent[];
+type RunEventTimelineProps = {
+  events: RunHistoryEvent[];
+  /** While true, keep the viewport pinned to the newest events as they append. */
+  followLatest?: boolean;
 };
 
 function slotHeight(
@@ -31,9 +34,14 @@ function slotHeight(
   return (measured ?? EXPANDED_ESTIMATE_PX) + ROW_GAP_PX;
 }
 
-/** Scrollable event list: collapsed by default, expand for full height; ~6 mounted. */
-export function ImportEventTimeline({ events }: ImportEventTimelineProps) {
+/** Scrollable run events: collapsed by default, expand for full height. */
+export function RunEventTimeline({
+  events,
+  followLatest = false,
+}: RunEventTimelineProps) {
   const listRef = useRef<HTMLOListElement>(null);
+  const followLatestRef = useRef(followLatest);
+  followLatestRef.current = followLatest;
   const [startIndex, setStartIndex] = useState(0);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [measuredHeights, setMeasuredHeights] = useState<Map<string, number>>(
@@ -42,7 +50,10 @@ export function ImportEventTimeline({ events }: ImportEventTimelineProps) {
 
   const eventsSignature = `${events.length}:${events[0]?.id ?? ''}:${events[events.length - 1]?.id ?? ''}`;
 
+  // Finished / filtered lists: jump back to the top when the event set changes.
+  // Releasing followLatest must not yank scroll — leave the user at the bottom.
   useEffect(() => {
+    if (followLatestRef.current) return;
     const node = listRef.current;
     if (node) node.scrollTop = 0;
     setStartIndex(0);
@@ -54,7 +65,7 @@ export function ImportEventTimeline({ events }: ImportEventTimelineProps) {
     const starts: number[] = new Array(events.length + 1);
     starts[0] = 0;
     for (let i = 0; i < events.length; i += 1) {
-      const event = events[i] as JsonImportUploadEvent;
+      const event = events[i] as RunHistoryEvent;
       starts[i + 1] =
         (starts[i] as number) +
         slotHeight(event.id, expandedIds, measuredHeights);
@@ -63,6 +74,15 @@ export function ImportEventTimeline({ events }: ImportEventTimelineProps) {
   }, [events, expandedIds, measuredHeights]);
 
   const totalHeight = offsets[events.length] ?? 0;
+
+  // Live runs: pin the virtual window and scroll position to the newest lines.
+  useLayoutEffect(() => {
+    if (!followLatest || events.length === 0) return;
+    const bottomStart = Math.max(0, events.length - VISIBLE_COUNT);
+    setStartIndex((current) => (current === bottomStart ? current : bottomStart));
+    const node = listRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [followLatest, eventsSignature, totalHeight, events.length]);
 
   const findStartIndex = useCallback(
     (scrollTop: number) => {
@@ -144,12 +164,12 @@ export function ImportEventTimeline({ events }: ImportEventTimelineProps) {
   return (
     <ol
       ref={listRef}
-      className="import-debug-timeline"
+      className="run-history-timeline"
       onScroll={handleScroll}
     >
       {topSpacerPx > 0 ? (
         <li
-          className="import-debug-event-spacer"
+          className="run-history-event-spacer"
           style={{ height: topSpacerPx }}
           aria-hidden="true"
         />
@@ -164,7 +184,7 @@ export function ImportEventTimeline({ events }: ImportEventTimelineProps) {
           <li
             key={event.id}
             ref={bindMeasureRef(event.id, expanded)}
-            className={`import-debug-event import-debug-event--${event.level}${expanded ? ' is-expanded' : ' is-collapsed'}`}
+            className={`run-history-event run-history-event--${event.level}${expanded ? ' is-expanded' : ' is-collapsed'}`}
             style={{
               height: expanded ? 'auto' : COLLAPSED_HEIGHT_PX,
               marginBottom: isLast ? 0 : ROW_GAP_PX,
@@ -172,25 +192,27 @@ export function ImportEventTimeline({ events }: ImportEventTimelineProps) {
           >
             <button
               type="button"
-              className="import-debug-event-toggle"
+              className="run-history-event-toggle"
               aria-expanded={expanded}
               onClick={() => toggleExpanded(event.id)}
             >
-              <span className="import-debug-event-chevron" aria-hidden="true">
+              <span className="run-history-event-chevron" aria-hidden="true">
                 {expanded ? '▾' : '▸'}
               </span>
-              <span className="import-debug-event-head">
-                <span className="import-debug-event-seq">#{event.seq}</span>
-                <span className="import-debug-event-type">{event.eventType}</span>
-                <span className="muted">{event.step}</span>
-                <span className="muted import-debug-event-when">
-                  {formatUploadWhen(event.createdAt)}
+              <span className="run-history-event-head">
+                <span className="run-history-event-seq">#{event.seq}</span>
+                <span className="run-history-event-type">{event.title}</span>
+                {event.subtitle ? (
+                  <span className="muted">{event.subtitle}</span>
+                ) : null}
+                <span className="muted run-history-event-when">
+                  {formatRunWhen(event.createdAt)}
                 </span>
               </span>
             </button>
-            <p className="import-debug-event-message">{event.message}</p>
+            <p className="run-history-event-message">{event.message}</p>
             {expanded && event.payload ? (
-              <pre className="import-debug-event-payload">
+              <pre className="run-history-event-payload">
                 {JSON.stringify(event.payload, null, 2)}
               </pre>
             ) : null}
@@ -200,7 +222,7 @@ export function ImportEventTimeline({ events }: ImportEventTimelineProps) {
 
       {bottomSpacerPx > 0 ? (
         <li
-          className="import-debug-event-spacer"
+          className="run-history-event-spacer"
           style={{ height: bottomSpacerPx }}
           aria-hidden="true"
         />

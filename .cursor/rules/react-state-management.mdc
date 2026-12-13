@@ -1,0 +1,241 @@
+---
+description: Simplicity-first React state architecture, scoped Context, and selective external stores
+alwaysApply: true
+---
+
+# React State Management — Simplicity First
+
+## 1. Purpose and non-negotiable principles
+
+Apply this rule when designing, implementing, reviewing, or refactoring React/TypeScript state, data fetching, hooks, providers, or interactive features. For unrelated backend tasks, it does not apply.
+
+- MUST choose the simplest state architecture that satisfies the actual requirements. Do not design for hypothetical scale.
+- MUST keep a single authoritative owner for each piece of information, not necessarily a single store for the application.
+- MUST prefer native React state for simple UI behavior, grouped state for related values, and lightweight external stores for genuinely shared or independently subscribed client state.
+- MUST prefer a lightweight external store over introducing Redux. Do not install a state-management library or migrate an existing store without a concrete need and explicit approval.
+- MUST use scoped Context/Provider when otherwise-uninterested intermediary components would need to forward shared feature data or actions, unless composition or an existing store already solves the problem more simply.
+- MUST preserve correctness, lifecycle isolation, predictable transitions, and maintainability before optimizing rendering.
+- MUST NOT claim that fewer `useState` calls automatically mean fewer renders. React 18+ batches many updates; measure actual rendering behavior when performance matters.
+
+## 2. Required decision process before implementation
+
+Inspect existing hooks, state owners, providers, stores, router, query cache, and project conventions first. Reuse an appropriate existing mechanism rather than introducing a parallel one.
+
+For each proposed state value, determine:
+
+1. Can it be computed from props, existing state, or query data? If so, derive it instead of storing it.
+2. Does changing it need to update the UI? If not, use a local variable or `useRef` as appropriate.
+3. Is it owned by the backend, the URL, or a form? Use the appropriate owner from the table below.
+4. Which components actually read and write it? Where is their narrowest common owner?
+5. Which values change together, share invariants, or require atomic transitions?
+6. Does it need to survive unmounting, navigation, or a full reload? Define its lifetime and reset behavior.
+7. Would Context propagation or broad subscriptions produce a meaningful performance problem? Is there evidence or a clear high-frequency interaction?
+
+Choose the first sufficiently simple architecture. Escalate only when a requirement cannot be met cleanly at the current level.
+
+| Requirement | Default approach |
+| --- | --- |
+| Computable value (filtered list, totals, validation, selected item) | Derive during render; memoize only if justified |
+| Non-reactive mutable value (timer, DOM handle, request ID) | `useRef` |
+| One component owns a simple value | `useState` |
+| Related values change together or represent one logical state | One object or discriminated union in `useState` |
+| Multiple transitions, complex invariants, or substantial update logic | `useReducer` or a pure transition function |
+| Nearby siblings need the same value | Lift state to their closest common parent; pass explicit props |
+| Deep descendants need shared, modest-frequency feature state | Scoped Context + `useState` / `useReducer` |
+| Many independent consumers, frequent updates, or non-React writers | Lightweight external store with narrow subscriptions; provider-scoped when appropriate |
+| Backend-owned asynchronous data | Existing query cache (e.g. TanStack Query) or framework loaders/actions |
+| Bookmarkable or navigation-dependent filters, tabs, pagination | Router URL/search parameters |
+| Form field values, validation, dirty/touched status | Local form state; existing form library for complex forms |
+
+These options may coexist when they own different information. Do not mirror the same value across them. Do not introduce every layer in this table for every feature.
+
+## 3. Local state: group by meaning, not by hook count
+
+- Prefer one state value for one logical concern. Group fields that are typically updated together, share an invariant, or must transition atomically.
+- Keep unrelated values separate when they have independent lifetimes, owners, or update patterns. A single giant object is not a goal.
+- Keep transient state near the smallest subtree that uses it (input, hover, expanded row, modal draft). Moving it into a parent or global store can enlarge the render scope.
+- Use immutable updates. Use a functional updater when the next value depends on the previous value. Preserve references to unchanged objects and arrays.
+- Prefer shallow, clear state shapes. Normalize relational collections only when their access/update patterns warrant it.
+- Store identifiers rather than duplicating selected entities. Derive counts, flags, filtered/sorted collections, and other projections from their owner.
+- Use a discriminated union or a single status instead of overlapping booleans that permit contradictory combinations.
+- Use a `key` or explicit reset action when an entity or feature instance changes and the UI state must reset. Do not mirror changing props into local state with effects; an intentional editable draft is an exception with explicit initialization/reset/commit semantics.
+
+### Example: one coherent interaction
+
+Avoid scattered state for a single lifecycle such as `isSubmitting`, `isSuccess`, `hasError`, and `error` when these combinations can conflict.
+
+```tsx
+type SubmitState =
+  | { status: 'idle' }
+  | { status: 'submitting' }
+  | { status: 'success' }
+  | { status: 'error'; message: string };
+
+const [submission, setSubmission] = useState<SubmitState>({ status: 'idle' });
+const isSubmitting = submission.status === 'submitting';
+```
+
+If a query/mutation library or form already owns this lifecycle, use its status instead of recreating the example.
+
+### Example: coherent filter update
+
+```tsx
+const [filters, setFilters] = useState({ search: '', page: 1 });
+
+function changeSearch(search: string) {
+  setFilters(previous => ({ ...previous, search, page: 1 }));
+}
+```
+
+This makes the search/page invariant explicit in one update. If filters are URL-owned, update the URL instead. Independent UI concerns (e.g. an unrelated dialog) do not belong in this object merely to reduce hook count.
+
+## 4. State transitions and separation of concerns
+
+- Keep event handlers short and descriptive. For repeated or complex transitions, extract pure functions, a reducer, or feature-level store actions.
+- Prefer meaningful actions (`selectChat`, `changeSearch`, `resetFilters`) to generic setters when multiple fields or invariants are involved.
+- Reducers, render calculations, and state updater functions MUST be pure. Perform I/O, analytics, timers, and subscriptions at the appropriate event, service, or effect boundary.
+- Commit one coherent transition per logical action when practical; do not emit separate notifications for intermediate invalid states.
+- Do not introduce action classes, dispatchers, state machines, repositories, or multiple abstraction layers for trivial UI updates. Use a formal state machine only when the transition graph warrants it.
+- A custom hook may encapsulate reusable stateful behavior; separate calls to a hook using `useState` do not automatically share state.
+- Do not use effects to copy state between owners or compute derived values. Use effects for synchronization with external systems, with correct dependencies and cleanup.
+- Handle stale async responses, cancellation or request identity, and functional updates where concurrent events may otherwise overwrite newer state. Reuse existing query/mutation lifecycle handling when possible.
+
+## 5. Context and Provider: eliminate unnecessary prop drilling
+
+- Props remain the default for direct parent-child relationships and reusable presentational components. Composition (`children`, slots) can remove forwarding without introducing a provider.
+- Introduce Context when several descendants need the same feature data/actions and intervening components only forward them. Do not enforce an arbitrary maximum prop depth.
+- Place the provider at the narrowest common feature boundary, not the root by default. Use app-level providers only for truly application-wide concerns.
+- Expose a typed consumer hook with an explicit error when a required provider is missing. Reuse existing providers rather than duplicating ownership.
+- Keep unrelated concerns in separate contexts when their consumers or update frequencies differ materially. Do not split contexts mechanically.
+- Keep provider values referentially stable where practical. Memoize object/function values when identity churn matters; do not add memoization to every provider automatically.
+- Context consumers are notified when the provided value changes, even if wrapped in `memo`. Destructuring a single property from a changing context value is NOT a selective subscription.
+- For a feature with many readers of rapidly changing state, prefer a stable store instance in Context plus selective subscriptions instead of broadcasting the full changing state object.
+- Where useful, separate state and actions/dispatch contexts so action-only consumers need not subscribe to changing state.
+
+## 6. External stores: preferred alternative to Redux
+
+Use an external store only when local/lifted state and ordinary Context are no longer a clean fit, e.g. a real-time messaging workflow, a complex editor with independent panels, state shared across distant feature branches, or state updated by non-React events.
+
+- First reuse an existing suitable store and its conventions. Do not introduce Redux, another library, or a duplicate store merely because several components need the same state. Existing Redux code is not a reason for an unsolicited migration.
+- Prefer a small feature-owned store with an explicit API: `getSnapshot`, `subscribe`, meaningful actions, and typed selector hooks. A project-standard lightweight store library is acceptable if already present and appropriate.
+- For a custom React 18+ external store, use `useSyncExternalStore` (or an established selector-aware adapter). Do not hand-roll a `useEffect` + `useState` subscription bridge.
+- Components MUST subscribe to the smallest stable slice they need. Avoid reading the entire store or destructuring it after a broad subscription.
+- Snapshots MUST be immutable and referentially stable until their relevant data changes. Do not allocate a fresh object/array in a snapshot getter on every read. Use primitive selectors, stable references, or a proven selector/equality mechanism for computed selections.
+- Keep `subscribe` stable, notify listeners after a coherent update, return an unsubscribe function, and skip no-op updates. Do not mutate state in place.
+- Separate React integration from store transitions and I/O. Keep store actions testable without rendering UI.
+- Use a provider-scoped store factory if multiple independent instances, lifecycle resets, dependency injection, SSR, or test isolation are needed. A module singleton is acceptable only for deliberately app-wide client-only state.
+- For SSR, isolate stores per request/instance, provide a matching `getServerSnapshot`, and initialize from the same serialized data used for hydration. Never leak request-specific data through a server module singleton.
+- Do not add generic store frameworks, middleware, persistence, or a custom selector engine until required. Use existing tested infrastructure when complexity increases.
+
+### Example: minimal feature store with selector subscriptions
+
+This is an illustrative client-rendered React 18+ pattern, not a mandatory framework. Reuse the project's existing implementation when available. For SSR, add the matching server snapshot as described above.
+
+```tsx
+import { createContext, useContext, useState, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
+
+type State = Readonly<{ selectedId: string | null; compact: boolean }>;
+type Listener = () => void;
+
+function createFeatureStore() {
+  let state: State = { selectedId: null, compact: false };
+  const listeners = new Set<Listener>();
+
+  function update(next: State) {
+    if (next.selectedId === state.selectedId && next.compact === state.compact) return;
+    state = next;
+    for (const listener of [...listeners]) listener();
+  }
+
+  return {
+    getSnapshot: () => state,
+    subscribe(listener: Listener) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    select(id: string | null) { update({ ...state, selectedId: id }); },
+    toggleCompact() { update({ ...state, compact: !state.compact }); },
+  };
+}
+
+type Store = ReturnType<typeof createFeatureStore>;
+const StoreContext = createContext<Store | null>(null);
+
+export function FeatureProvider({ children }: { children: ReactNode }) {
+  const [store] = useState(createFeatureStore);
+  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
+}
+
+function useFeatureStore() {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error('FeatureProvider is required');
+  return store;
+}
+
+// Select only primitives or existing stable references with this minimal adapter.
+export function useFeatureSelector<T>(selector: (state: State) => T): T {
+  const store = useFeatureStore();
+  return useSyncExternalStore(store.subscribe, () => selector(store.getSnapshot()));
+}
+
+export function useFeatureActions() {
+  const { select, toggleCompact } = useFeatureStore();
+  return { select, toggleCompact };
+}
+
+// Usage:
+// const selectedId = useFeatureSelector(state => state.selectedId);
+// const { select } = useFeatureActions();
+```
+
+A compact-mode update does not by itself trigger a selected-ID subscriber to render if its selected snapshot is unchanged. Parent renders, props, and other subscriptions can still cause rendering. For selectors returning fresh arrays/objects, use a tested selector adapter with caching/equality or subscribe to a stable source and derive afterward.
+
+## 7. Server, URL, and form state: keep ownership explicit
+
+- Backend-owned data belongs in the established server-state layer, not a second client store. Use query keys, mutations, cache updates/invalidation, and the project's freshness policy. Read loading/error/success state from that layer when available.
+- Do not fetch the same resource independently across components when the established cache can share it. Do not copy query results into local state or Context to make them accessible.
+- For real-time server events, reconcile the canonical query cache or designated existing owner. Avoid competing caches. Consider ordering/versioning when the protocol can deliver stale updates.
+- Use the router as the owner of shareable or restorable navigation state. Parse/validate search parameters; update related URL parameters together. Avoid two-way effects between URL and local state. A deliberate debounced input draft is acceptable if its commit and reset behavior are explicit.
+- Keep form editing local or in an existing form library. Store drafts separately from authoritative server entities only when editing/cancel/save semantics require it. Do not move each keystroke to a global store without a concrete cross-component requirement.
+- Persist only values that need persistence. Define serialization, versioning, reset/logout behavior, and privacy boundaries when persistence is required. Do not persist sensitive credentials or user data by default.
+
+## 8. Rendering and performance rules
+
+Apply in this order:
+
+1. Remove redundant state and effect-driven synchronization.
+2. Keep fast-changing state near its actual consumers; avoid unnecessarily updating broad parents.
+3. Group related transitions, preserve immutable references, and keep Context scopes narrow.
+4. For shared high-frequency state, subscribe to minimal stable slices.
+5. Profile the real interaction with React DevTools Profiler or the project's tooling; identify expensive components, commit duration and frequency, and the actual trigger.
+6. Add `memo`, `useMemo`, `useCallback`, virtualization, deferred rendering, or other optimizations only when they solve an identified problem. Respect existing React Compiler configuration; do not assume it is enabled.
+
+React 18+ with modern roots batches many state updates. Multiple local setters in a batch need not cause multiple commits, while one large context/store object can affect many consumers. Render count alone is not a performance metric. Distinguish render attempts from commits and development Strict Mode checks from production behavior. Do not disable Strict Mode or suppress hook lint rules to conceal defects. Never use refs to hide state that the UI must react to.
+
+## 9. Mandatory verification before completion
+
+For relevant changes, verify the following without introducing unnecessary tests or infrastructure:
+
+- [ ] Each state value has one owner; derived values are not duplicated.
+- [ ] State shape prevents invalid combinations and related updates preserve invariants.
+- [ ] Local state remains local; shared state has an appropriately scoped owner.
+- [ ] No needless prop forwarding, oversized providers, new state library, or parallel store.
+- [ ] External-store subscriptions are selective, snapshots stable, and cleanup correct, if used.
+- [ ] Server/URL/form ownership is respected; asynchronous races and reset behavior are handled when applicable.
+- [ ] Existing type checks, lint, and relevant tests pass, or failures/unrun checks are reported accurately.
+- [ ] Test nontrivial transitions, errors, resets, and relevant concurrent events; test provider isolation/unsubscription for a new store. Use the project's existing test tools.
+- [ ] For performance-motivated changes, compare representative interactions before/after when feasible; report measured evidence, not assumed render savings.
+
+In the final implementation summary, briefly state the selected state approach, its owner/scope, why it is sufficient, and any important trade-off or verification gap. Do not produce a lengthy architecture document for a simple feature. If a more complex approach is chosen, explain the concrete requirement that justifies it.
+
+## 10. Research references (consult when needed)
+
+- React: [Choosing the State Structure](https://react.dev/learn/choosing-the-state-structure), [Thinking in React](https://react.dev/learn/thinking-in-react), [Sharing State Between Components](https://react.dev/learn/sharing-state-between-components).
+- React: [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect), [Extracting State Logic into a Reducer](https://react.dev/learn/extracting-state-logic-into-a-reducer), [Preserving and Resetting State](https://react.dev/learn/preserving-and-resetting-state).
+- React: [Passing Data Deeply with Context](https://react.dev/learn/passing-data-deeply-with-context), [Scaling Up with Reducer and Context](https://react.dev/learn/scaling-up-with-reducer-and-context), [useContext](https://react.dev/reference/react/useContext).
+- React: [useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore), [useRef](https://react.dev/reference/react/useRef), [React 18 automatic batching](https://react.dev/blog/2022/03/08/react-18-upgrade-guide), [Queueing a Series of State Updates](https://react.dev/learn/queueing-a-series-of-state-updates).
+- React: [memo](https://react.dev/reference/react/memo), [useMemo](https://react.dev/reference/react/useMemo).
+- TanStack Query: [Render Optimizations](https://tanstack.com/query/latest/docs/framework/react/guides/render-optimizations), [Server Rendering & Hydration](https://tanstack.com/query/latest/docs/framework/react/guides/ssr).
+- React Router: [State Management](https://reactrouter.com/explanation/state-management).
+- Redux: [Style Guide](https://redux.js.org/style-guide/), [Deriving Data with Selectors](https://redux.js.org/usage/deriving-data-selectors). These inform general state principles, not a requirement to adopt Redux.

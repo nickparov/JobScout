@@ -3,7 +3,7 @@ import type {
   JsonImportUploadSummary,
 } from '../infrastructure/importUploadsApi';
 
-export function formatUploadWhen(iso: string): string {
+export function formatImportRunWhen(iso: string): string {
   try {
     return new Date(iso).toLocaleString();
   } catch {
@@ -11,7 +11,9 @@ export function formatUploadWhen(iso: string): string {
   }
 }
 
-export function uploadStatusLabel(status: JsonImportUploadSummary['status']): string {
+export function importRunStatusLabel(
+  status: JsonImportUploadSummary['status']
+): string {
   if (status === 'running') return 'Running';
   if (status === 'failed') return 'Failed';
   return 'Completed';

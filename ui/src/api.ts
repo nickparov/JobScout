@@ -58,12 +58,15 @@ export function fetchJobsPage(params: {
   page: number;
   sortBy: SortBy;
   sortDir: SortDir;
+  q?: string;
 }): Promise<JobsPageResponse> {
   const q = new URLSearchParams({
     page: String(params.page),
     sortBy: params.sortBy,
     sortDir: params.sortDir,
   });
+  const search = params.q?.trim();
+  if (search) q.set('q', search);
   return request<JobsPageResponse>(`/api/jobs?${q.toString()}`);
 }
 
@@ -164,8 +167,8 @@ export interface JsonImportUploadDetail extends JsonImportUploadSummary {
 
 export function fetchImportUploads(
   limit = 50
-): Promise<{ items: JsonImportUploadSummary[] }> {
-  return request<{ items: JsonImportUploadSummary[] }>(
+): Promise<{ runs: JsonImportUploadSummary[] }> {
+  return request<{ runs: JsonImportUploadSummary[] }>(
     `/api/jobs/import-uploads?limit=${limit}`
   );
 }
@@ -254,6 +257,32 @@ export type DiscoverRunStatus =
 
 export type DiscoverRunType = 'discover';
 
+export type DiscoverLogLevel = 'info' | 'warn' | 'error';
+
+export interface DiscoverRunLogEvent {
+  id: string;
+  seq: number;
+  createdAt: string;
+  level: DiscoverLogLevel;
+  message: string;
+}
+
+export interface DiscoverRunSummary {
+  id: string;
+  type: DiscoverRunType;
+  status: DiscoverRunStatus;
+  startedAt: string;
+  finishedAt?: string;
+  counters: {
+    inserted: number;
+    rediscovered: number;
+    filteredOut: number;
+    duplicates: number;
+  };
+  error?: string;
+  resultStatus?: string;
+}
+
 export interface DiscoverRunSnapshot {
   id: string;
   type: DiscoverRunType;
@@ -267,6 +296,7 @@ export interface DiscoverRunSnapshot {
     duplicates: number;
   };
   log: string[];
+  events: DiscoverRunLogEvent[];
   error?: string;
   resultStatus?: string;
   dryRun?: boolean;
@@ -286,8 +316,34 @@ export function startDiscoverRun(
   });
 }
 
+export function fetchDiscoverRuns(
+  limit = 50
+): Promise<{ runs: DiscoverRunSummary[] }> {
+  return request<{ runs: DiscoverRunSummary[] }>(
+    `/api/runs?limit=${limit}`
+  );
+}
+
 export function fetchDiscoverRun(id: string): Promise<DiscoverRunSnapshot> {
   return request<DiscoverRunSnapshot>(`/api/runs/${encodeURIComponent(id)}`);
+}
+
+export interface DiscoverRunInsertedJob {
+  id: string;
+  title: string;
+  company: string;
+  status: string;
+  location?: string;
+  applicationUrl?: string;
+  insertedAt: string;
+}
+
+export function fetchDiscoverRunJobs(
+  runId: string
+): Promise<{ items: DiscoverRunInsertedJob[] }> {
+  return request<{ items: DiscoverRunInsertedJob[] }>(
+    `/api/runs/${encodeURIComponent(runId)}/jobs`
+  );
 }
 
 export function cancelDiscoverRun(id: string): Promise<DiscoverRunSnapshot> {
@@ -295,18 +351,6 @@ export function cancelDiscoverRun(id: string): Promise<DiscoverRunSnapshot> {
     `/api/runs/${encodeURIComponent(id)}/cancel`,
     { method: 'POST' }
   );
-}
-
-export function fetchActiveDiscoverRun(): Promise<DiscoverRunSnapshot | null> {
-  return fetch(`${API_BASE}/api/runs/active/current`, {
-    headers: { Accept: 'application/json' },
-  }).then(async (res) => {
-    if (res.status === 404) return null;
-    if (!res.ok) {
-      throw new Error(`Request failed (${res.status})`);
-    }
-    return (await res.json()) as DiscoverRunSnapshot;
-  });
 }
 
 export type WritingKind = 'cover_letter' | 'welcome_message';

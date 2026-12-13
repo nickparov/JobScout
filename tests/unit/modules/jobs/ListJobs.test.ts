@@ -44,4 +44,40 @@ describe('ListJobs', () => {
     const page2 = await useCase.execute({ page: 2 });
     expect(page2.items).toHaveLength(5);
   });
+
+  it('filters by q across company, title, location, and url', async () => {
+    const repo = new InMemoryJobRepository();
+    await repo.upsertDiscoveredJob({
+      source: JobSource.GREENHOUSE,
+      externalId: 'acme-1',
+      title: 'Frontend Engineer',
+      company: 'Acme Labs',
+      location: 'Chicago, IL',
+      applicationUrl: 'https://boards.greenhouse.io/acme/jobs/1',
+    });
+    await repo.upsertDiscoveredJob({
+      source: JobSource.LEVER,
+      externalId: 'other-1',
+      title: 'Backend Engineer',
+      company: 'Other Co',
+      location: 'Remote',
+      applicationUrl: 'https://jobs.lever.co/other/1',
+    });
+
+    const useCase = new ListJobs(repo);
+    const byCompany = await useCase.execute({ q: 'acme' });
+    expect(byCompany.total).toBe(1);
+    expect(byCompany.items[0]?.company).toBe('Acme Labs');
+
+    const byLocation = await useCase.execute({ q: 'chicago' });
+    expect(byLocation.total).toBe(1);
+
+    const byTitle = await useCase.execute({ q: 'backend' });
+    expect(byTitle.total).toBe(1);
+    expect(byTitle.items[0]?.title).toBe('Backend Engineer');
+
+    const none = await useCase.execute({ q: 'zzzz-no-match' });
+    expect(none.total).toBe(0);
+    expect(none.items).toHaveLength(0);
+  });
 });

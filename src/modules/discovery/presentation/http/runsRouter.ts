@@ -64,13 +64,14 @@ export function createRunsRouter(deps: RunsRouterDeps): Router {
         res.status(202).json({ id: runId });
 
         void (async () => {
-          setDiscoveryProgressSink((line) => {
-            void deps.discoverRuns.append(runId, line);
+          setDiscoveryProgressSink((line, level) => {
+            void deps.discoverRuns.append(runId, line, level ?? 'info');
           });
           try {
             await deps.discoverRuns.append(
               runId,
-              `Running discover with max new jobs = ${limit}, locationMode=${locationMode}`
+              `Running discover with max new jobs = ${limit}, locationMode=${locationMode}`,
+              'info'
             );
             const discoverSignal = deps.discoverRuns.getAbortSignal(runId);
             const result = await deps.discoverJobs.execute({
@@ -81,11 +82,15 @@ export function createRunsRouter(deps: RunsRouterDeps): Router {
               adapterConcurrency: deps.adapterConcurrency,
               ...(discoverSignal ? { signal: discoverSignal } : {}),
               onJob: (job) => {
-                deps.discoverRuns.bumpInserted(runId);
+                void deps.discoverRuns.recordInsertedJob(runId, job.id);
                 void deps.discoverRuns.append(
                   runId,
-                  `+ ${job.title} @ ${job.company}`
+                  `+ ${job.title} @ ${job.company}`,
+                  'info'
                 );
+              },
+              onCounters: (counters) => {
+                deps.discoverRuns.patchCounters(runId, counters);
               },
             });
             await deps.discoverRuns.complete(runId, {
@@ -113,6 +118,20 @@ export function createRunsRouter(deps: RunsRouterDeps): Router {
       }
     }
   );
+
+  router.get('/', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const limitRaw = req.query.limit;
+      const limit =
+        typeof limitRaw === 'string' && Number.isFinite(Number(limitRaw))
+          ? Number(limitRaw)
+          : 50;
+      const runs = await deps.discoverRuns.list(limit);
+      res.json({ runs });
+    } catch (error) {
+      next(error);
+    }
+  });
 
   router.get(
     '/active/current',
@@ -146,6 +165,29 @@ export function createRunsRouter(deps: RunsRouterDeps): Router {
           return;
         }
         res.json(run);
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.get(
+    '/:id/jobs',
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const rawId = req.params.id;
+        const id = Array.isArray(rawId) ? rawId[0] : rawId;
+        if (!id) {
+          res.status(400).json({ error: 'Missing run id' });
+          return;
+        }
+        const run = await deps.discoverRuns.get(id);
+        if (!run) {
+          res.status(404).json({ error: 'Run not found' });
+          return;
+        }
+        const items = await deps.discoverRuns.listInsertedJobs(id);
+        res.json({ items });
       } catch (error) {
         next(error);
       }

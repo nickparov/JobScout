@@ -1,4 +1,6 @@
 import type { JobDto, SortDir } from '../../../api';
+import { formatJobUpdatedAt } from '../hooks/formatJobUpdatedAt';
+import { useRowDoubleClickSelect } from '../hooks/useRowDoubleClickSelect';
 import { JobRowActions } from './JobRowActions';
 
 type JobsTableProps = {
@@ -6,13 +8,14 @@ type JobsTableProps = {
   loading: boolean;
   busyId: string | null;
   sortDir: SortDir;
-  selectionMode: boolean;
   selectedIds: Set<string>;
   busyBatch: boolean;
   onToggleStatusSort: () => void;
   onToggleSelectAll: () => void;
   onToggleSelect: (id: string) => void;
+  onSelect: (id: string) => void;
   onApply: (job: JobDto) => void;
+  onMark: (job: JobDto) => void;
   onUnmark: (job: JobDto) => void;
   onRemove: (job: JobDto) => void;
 };
@@ -22,43 +25,41 @@ export function JobsTable({
   loading,
   busyId,
   sortDir,
-  selectionMode,
   selectedIds,
   busyBatch,
   onToggleStatusSort,
   onToggleSelectAll,
   onToggleSelect,
+  onSelect,
   onApply,
+  onMark,
   onUnmark,
   onRemove,
 }: JobsTableProps) {
   const allSelected =
     items.length > 0 && items.every((job) => selectedIds.has(job.id));
   const someSelected = items.some((job) => selectedIds.has(job.id));
-  const colSpan = 4;
+  const colSpan = 6;
+  const handleRowClick = useRowDoubleClickSelect(onSelect);
 
   return (
-    <div className="table-wrap">
-      <table
-        className={`jobs-table${selectionMode ? ' is-selecting' : ''}`}
-      >
+    <div className="jobs-table-wrap">
+      <table className="jobs-table">
         <thead>
           <tr>
-            {selectionMode ? (
-              <th className="col-select">
-                <input
-                  type="checkbox"
-                  className="job-select-checkbox"
-                  checked={allSelected}
-                  ref={(el) => {
-                    if (el) el.indeterminate = someSelected && !allSelected;
-                  }}
-                  onChange={onToggleSelectAll}
-                  disabled={busyBatch || items.length === 0}
-                  aria-label="Select all jobs on this page"
-                />
-              </th>
-            ) : null}
+            <th className="col-select">
+              <input
+                type="checkbox"
+                className="job-select-checkbox"
+                checked={allSelected}
+                ref={(el) => {
+                  if (el) el.indeterminate = someSelected && !allSelected;
+                }}
+                onChange={onToggleSelectAll}
+                disabled={busyBatch || items.length === 0}
+                aria-label="Select all jobs on this page"
+              />
+            </th>
             <th className="col-company">Company</th>
             <th className="col-url">Apply URL</th>
             <th className="col-status">
@@ -74,7 +75,8 @@ export function JobsTable({
                 </span>
               </button>
             </th>
-            {selectionMode ? null : <th className="col-actions">Actions</th>}
+            <th className="col-updated">Updated</th>
+            <th className="col-actions">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -93,24 +95,24 @@ export function JobsTable({
                 <tr
                   key={job.id}
                   className={[
+                    'jobs-row',
                     applied ? 'row-applied' : '',
                     selected ? 'row-selected' : '',
                   ]
                     .filter(Boolean)
-                    .join(' ') || undefined}
+                    .join(' ')}
+                  onClick={(event) => handleRowClick(job.id, event)}
                 >
-                  {selectionMode ? (
-                    <td className="col-select">
-                      <input
-                        type="checkbox"
-                        className="job-select-checkbox"
-                        checked={selected}
-                        onChange={() => onToggleSelect(job.id)}
-                        disabled={busyBatch}
-                        aria-label={`Select ${job.company} — ${job.title}`}
-                      />
-                    </td>
-                  ) : null}
+                  <td className="col-select">
+                    <input
+                      type="checkbox"
+                      className="job-select-checkbox"
+                      checked={selected}
+                      onChange={() => onToggleSelect(job.id)}
+                      disabled={busyBatch}
+                      aria-label={`Select ${job.company} — ${job.title}`}
+                    />
+                  </td>
                   <td className="col-company">
                     <div className="company">{job.company}</div>
                     <div className="title">{job.title}</div>
@@ -136,17 +138,21 @@ export function JobsTable({
                       {job.status}
                     </span>
                   </td>
-                  {selectionMode ? null : (
-                    <td className="actions col-actions">
-                      <JobRowActions
-                        job={job}
-                        busy={busy}
-                        onApply={onApply}
-                        onUnmark={onUnmark}
-                        onRemove={onRemove}
-                      />
-                    </td>
-                  )}
+                  <td className="col-updated">
+                    <time dateTime={job.updatedAt}>
+                      {formatJobUpdatedAt(job.updatedAt)}
+                    </time>
+                  </td>
+                  <td className="actions col-actions">
+                    <JobRowActions
+                      job={job}
+                      busy={busy || busyBatch}
+                      onApply={onApply}
+                      onMark={onMark}
+                      onUnmark={onUnmark}
+                      onRemove={onRemove}
+                    />
+                  </td>
                 </tr>
               );
             })

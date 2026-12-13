@@ -8,7 +8,6 @@ import { DiscoverJobs } from '../application/use-cases/DiscoverJobs.js';
 import { JsonCompanyBoardRegistry } from '../infrastructure/CompanyBoardRegistry.js';
 import { AshbyDiscoveryAdapter } from '../infrastructure/adapters/ashby/AshbyDiscoveryAdapter.js';
 import { GreenhouseDiscoveryAdapter } from '../infrastructure/adapters/greenhouse/GreenhouseDiscoveryAdapter.js';
-import { HimalayasDiscoveryAdapter } from '../infrastructure/adapters/himalayas/HimalayasDiscoveryAdapter.js';
 import { JobicyDiscoveryAdapter } from '../infrastructure/adapters/jobicy/JobicyDiscoveryAdapter.js';
 import { LeverDiscoveryAdapter } from '../infrastructure/adapters/lever/LeverDiscoveryAdapter.js';
 import { RecruiteeDiscoveryAdapter } from '../infrastructure/adapters/recruitee/RecruiteeDiscoveryAdapter.js';
@@ -57,7 +56,7 @@ export function createDiscoveryStack(
     new GreenhouseDiscoveryAdapter(registry, { timeoutMs: httpTimeout }),
     new LeverDiscoveryAdapter(registry, { timeoutMs: httpTimeout }),
     new AshbyDiscoveryAdapter(registry, { timeoutMs: httpTimeout }),
-    new HimalayasDiscoveryAdapter({ timeoutMs: httpTimeout }),
+    // HimalayasDiscoveryAdapter temporarily disabled for Ops discover.
     new SmartRecruitersDiscoveryAdapter(registry, { timeoutMs: httpTimeout }),
     new RecruiteeDiscoveryAdapter(registry, { timeoutMs: httpTimeout }),
     new JobicyDiscoveryAdapter({ timeoutMs: httpTimeout }),

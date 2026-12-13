@@ -47,6 +47,10 @@ const NON_US_REMOTE_MARKERS = [
   'united kingdom',
   'uk only',
   'u.k.',
+  'poland',
+  'warsaw',
+  'krakow',
+  'cracow',
   'brazil',
   'mexico',
   'latam',
@@ -67,6 +71,9 @@ const NON_US_REMOTE_MARKERS = [
   'bengaluru',
   'bangalore',
 ];
+
+/** Word-boundary UK — do not use substring `uk` (false-positives on `ukraine`). */
+const UK_WORD_BOUNDARY = /\buk\b/;
 
 function normalize(value: string | undefined): string {
   return (value ?? '').toLowerCase().trim();
@@ -130,7 +137,9 @@ function hasUsDomesticLocationSignal(location: string): boolean {
 
 function hasExclusiveNonUsRemote(location: string): boolean {
   if (!location) return false;
-  const hasNonUs = NON_US_REMOTE_MARKERS.some((m) => location.includes(m));
+  const hasNonUs =
+    NON_US_REMOTE_MARKERS.some((m) => location.includes(m)) ||
+    UK_WORD_BOUNDARY.test(location);
   if (!hasNonUs) return false;
   // Multi-region lists that also include US stay eligible.
   if (hasUsRemoteSignal(location)) return false;
@@ -175,15 +184,14 @@ function remoteLocationEligible(
     return 'REJECT';
   }
 
-  if (hasUsRemoteSignal(location)) {
+  // Clear US remote or US city/state remote (e.g. "Remote - New York, NY").
+  if (hasUsRemoteSignal(location) || hasUsDomesticLocationSignal(location)) {
     return 'ACCEPT';
   }
   // Empty / bare Remote / Anywhere → treat as US nationwide when enabled.
+  // Do not ACCEPT "Remote <foreign place>" just because markers missed it.
   const nationwideCandidate =
-    !location ||
-    isAmbiguousRemoteLocation(location) ||
-    (location.includes('remote') &&
-      !NON_US_REMOTE_MARKERS.some((m) => location.includes(m)));
+    !location || isAmbiguousRemoteLocation(location);
   if (nationwideCandidate) {
     return criteria.includeNationwideRemote ? 'ACCEPT' : 'NEEDS_REVIEW';
   }

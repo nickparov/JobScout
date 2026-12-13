@@ -12,7 +12,7 @@ export interface LlmObjectGenerateResult<T> {
   object: T;
 }
 
-/** Structured LLM generation (Vercel AI generateObject). */
+/** Structured LLM generation (Vercel AI generateText + Output.object). */
 export interface ILlmObjectGenerator {
   generateObject<TSchema extends z.ZodType>(
     input: LlmObjectGenerateInput<TSchema>

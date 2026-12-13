@@ -37,5 +37,5 @@ export function logSkippedUnit(
   const message =
     error instanceof Error ? error.message : String(error);
   logger.warn({ source, unit, err: message }, 'Skipping discovery unit after error');
-  appendDiscoveryProgress(`skip ${source} unit=${unit}: ${message}`);
+  appendDiscoveryProgress(`skip ${source} unit=${unit}: ${message}`, 'warn');
 }

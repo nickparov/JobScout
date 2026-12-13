@@ -12,6 +12,7 @@ import {
 import { JobsTable } from './components/JobsTable';
 
 const POLL_MS = 2000;
+const SEARCH_DEBOUNCE_MS = 300;
 
 export function JobsPage() {
   const [items, setItems] = useState<JobDto[]>([]);
@@ -19,10 +20,11 @@ export function JobsPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [sortDir, setSortDir] = useState<SortDir>('asc');
+  const [searchDraft, setSearchDraft] = useState('');
+  const [q, setQ] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [busyBatch, setBusyBatch] = useState(false);
 
@@ -35,6 +37,19 @@ export function JobsPage() {
     setSelectedIds(new Set());
   }, []);
 
+  // Debounce the search box into committed `q` (resets pagination).
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const next = searchDraft.trim();
+      setQ((current) => {
+        if (current === next) return current;
+        setPage(1);
+        return next;
+      });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [searchDraft]);
+
   const load = useCallback(async (opts?: { silent?: boolean }) => {
     const silent = opts?.silent === true;
     if (!silent) {
@@ -46,6 +61,7 @@ export function JobsPage() {
         page,
         sortBy: 'status',
         sortDir,
+        ...(q ? { q } : {}),
       });
       setItems(result.items);
       setTotal(result.total);
@@ -64,7 +80,7 @@ export function JobsPage() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [page, sortDir]);
+  }, [page, sortDir, q]);
 
   useEffect(() => {
     void load();
@@ -82,12 +98,9 @@ export function JobsPage() {
 
   useEffect(() => {
     clearSelection();
-  }, [page, sortDir, clearSelection]);
+  }, [page, sortDir, q, clearSelection]);
 
-  async function handleApply(job: JobDto) {
-    if (job.applicationUrl) {
-      window.open(job.applicationUrl, '_blank', 'noopener,noreferrer');
-    }
+  async function markJobApplied(job: JobDto) {
     setBusyId(job.id);
     setError(null);
     try {
@@ -100,6 +113,13 @@ export function JobsPage() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function handleApply(job: JobDto) {
+    if (job.applicationUrl) {
+      window.open(job.applicationUrl, '_blank', 'noopener,noreferrer');
+    }
+    await markJobApplied(job);
   }
 
   async function handleUnmark(job: JobDto) {
@@ -135,13 +155,6 @@ export function JobsPage() {
     }
   }
 
-  function toggleSelectionMode() {
-    setSelectionMode((on) => {
-      if (on) clearSelection();
-      return !on;
-    });
-  }
-
   function toggleSelect(id: string) {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -151,11 +164,20 @@ export function JobsPage() {
     });
   }
 
+  function selectJob(id: string) {
+    setSelectedIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }
+
+  // Empty → select page; any selection (including indeterminate) → clear.
   function toggleSelectAll() {
     setSelectedIds((prev) => {
-      const allSelected =
-        items.length > 0 && items.every((job) => prev.has(job.id));
-      if (allSelected) return new Set();
+      const anySelected = items.some((job) => prev.has(job.id));
+      if (anySelected) return new Set();
       return new Set(items.map((job) => job.id));
     });
   }
@@ -201,90 +223,120 @@ export function JobsPage() {
   }
 
   const selectedCount = selectedIds.size;
+  const hasSelection = selectedCount > 0;
 
   return (
-    <>
-      <div className="page-heading-row">
-        <p className="subtitle page-heading">Pending &amp; Submitted jobs</p>
-      </div>
+    <section className="jobs-page">
+      <header className="jobs-page-header">
+        <h2 className="import-title">Jobs</h2>
+        <p className="import-help">
+          Pending and submitted roles. Search the list, or check rows for bulk
+          actions.
+        </p>
+      </header>
 
-      <div className="toolbar">
-        <div className="toolbar-group">
-          <button
-            type="button"
-            className={selectionMode ? 'primary' : undefined}
-            onClick={toggleSelectionMode}
-            disabled={busyBatch}
-            aria-pressed={selectionMode}
-          >
-            {selectionMode ? 'Done' : 'Select'}
-          </button>
-          {selectionMode && selectedCount > 0 ? (
-            <>
-              <span className="page-meta">{selectedCount} selected</span>
-              <button
-                type="button"
-                disabled={busyBatch}
-                onClick={() => void handleBatch('apply')}
-              >
-                Mark applied
-              </button>
-              <button
-                type="button"
-                disabled={busyBatch}
-                onClick={() => void handleBatch('unmark')}
-              >
-                Unmark
-              </button>
-              <button
-                type="button"
-                className="danger"
-                disabled={busyBatch}
-                onClick={() => void handleBatch('remove')}
-              >
-                Remove
-              </button>
-            </>
-          ) : null}
+      <div className={`jobs-panel${hasSelection ? ' has-selection' : ''}`}>
+        <div className="jobs-panel-toolbar">
+          <div className="jobs-search">
+            <label className="jobs-search-label" htmlFor="jobs-search">
+              Search
+            </label>
+            <input
+              id="jobs-search"
+              className="jobs-search-input"
+              type="search"
+              placeholder="Search company, title, location…"
+              value={searchDraft}
+              onChange={(e) => setSearchDraft(e.target.value)}
+              autoComplete="off"
+            />
+          </div>
+
+          <div className="jobs-pagination" aria-label="Pagination">
+            <button
+              type="button"
+              className="ghost"
+              disabled={page <= 1 || loading || busyBatch}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              Prev
+            </button>
+            <span className="page-meta">
+              {page} / {totalPages}
+              <span className="jobs-pagination-total"> · {total}</span>
+            </span>
+            <button
+              type="button"
+              className="ghost"
+              disabled={page >= totalPages || loading || busyBatch}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+            </button>
+          </div>
         </div>
-        <div className="toolbar-group">
-          <button
-            type="button"
-            disabled={page <= 1 || loading || busyBatch}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Prev
-          </button>
-          <span className="page-meta">
-            Page {page} / {totalPages} · {total} jobs
+
+        <div
+          className={`jobs-selection-bar${hasSelection ? ' is-visible' : ''}`}
+          aria-live="polite"
+          aria-hidden={!hasSelection}
+        >
+          <span className="jobs-selection-count">
+            {selectedCount} selected
           </span>
-          <button
-            type="button"
-            disabled={page >= totalPages || loading || busyBatch}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Next
-          </button>
+          <div className="jobs-selection-actions">
+            <button
+              type="button"
+              disabled={busyBatch || !hasSelection}
+              onClick={() => void handleBatch('apply')}
+            >
+              Mark applied
+            </button>
+            <button
+              type="button"
+              disabled={busyBatch || !hasSelection}
+              onClick={() => void handleBatch('unmark')}
+            >
+              Unmark
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={busyBatch || !hasSelection}
+              onClick={() => void handleBatch('remove')}
+            >
+              Remove
+            </button>
+            <button
+              type="button"
+              className="ghost"
+              disabled={busyBatch || !hasSelection}
+              onClick={clearSelection}
+            >
+              Clear
+            </button>
+          </div>
         </div>
+
+        {error ? <div className="error jobs-panel-error">{error}</div> : null}
+
+        <JobsTable
+          items={items}
+          loading={loading}
+          busyId={busyId}
+          sortDir={sortDir}
+          selectedIds={selectedIds}
+          busyBatch={busyBatch}
+          onToggleStatusSort={toggleStatusSort}
+          onToggleSelectAll={toggleSelectAll}
+          onToggleSelect={toggleSelect}
+          onSelect={selectJob}
+          onApply={(job) => void handleApply(job)}
+          onMark={(job) => void markJobApplied(job)}
+          onUnmark={(job) => void handleUnmark(job)}
+          onRemove={(job) => void handleRemove(job)}
+        />
       </div>
-
-      {error ? <div className="error">{error}</div> : null}
-
-      <JobsTable
-        items={items}
-        loading={loading}
-        busyId={busyId}
-        sortDir={sortDir}
-        selectionMode={selectionMode}
-        selectedIds={selectedIds}
-        busyBatch={busyBatch}
-        onToggleStatusSort={toggleStatusSort}
-        onToggleSelectAll={toggleSelectAll}
-        onToggleSelect={toggleSelect}
-        onApply={(job) => void handleApply(job)}
-        onUnmark={(job) => void handleUnmark(job)}
-        onRemove={(job) => void handleRemove(job)}
-      />
-    </>
+    </section>
   );
 }

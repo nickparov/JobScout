@@ -321,6 +321,50 @@ describe('JobDiscoveryService', () => {
     expect(result.runStatus).toBe('COMPLETED_TARGET_MET');
   });
 
+  it('does not overshoot maxResults under concurrent adapters', async () => {
+    const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+    class SlowPersistRepo extends InMemoryJobRepository {
+      override async upsertDiscoveredJob(
+        job: DiscoveredJob,
+        options?: { preferredStatus?: JobStatus }
+      ) {
+        await delay(25);
+        return super.upsertDiscoveredJob(job, options);
+      }
+    }
+
+    const makeMany = (source: JobSource, count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        makeJob(source, {
+          title: 'Frontend Engineer',
+          company: `${source}-${i}`,
+          externalId: `${source}-${i}`,
+        })
+      );
+
+    const service = new JobDiscoveryService(
+      [
+        new FakeAdapter(JobSource.GREENHOUSE, makeMany(JobSource.GREENHOUSE, 20)),
+        new FakeAdapter(JobSource.LEVER, makeMany(JobSource.LEVER, 20)),
+        new FakeAdapter(JobSource.ASHBY, makeMany(JobSource.ASHBY, 20)),
+      ],
+      new SlowPersistRepo(),
+      new JobFilteringService(),
+      new JobDeduplicationService()
+    );
+
+    const result = await service.discover({
+      criteria: { ...criteria, maxResults: 10 },
+      persist: true,
+      adapterConcurrency: 3,
+    });
+
+    expect(result.inserted).toBe(10);
+    expect(result.inserted).toBeLessThanOrEqual(10);
+    expect(result.runStatus).toBe('COMPLETED_TARGET_MET');
+  });
+
   it('preserves cancellation', async () => {
     const ac = new AbortController();
     class SlowAdapter implements IJobDiscoveryAdapter {

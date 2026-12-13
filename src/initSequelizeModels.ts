@@ -1,4 +1,5 @@
 import type { Sequelize } from 'sequelize';
+import { initDiscoverRunJobModel } from './modules/discovery/infrastructure/persistence/DiscoverRunJobModel.js';
 import { initDiscoverRunModel } from './modules/discovery/infrastructure/persistence/DiscoverRunModel.js';
 import { initJsonImportUploadEventModel } from './modules/jobs/infrastructure/persistence/JsonImportUploadEventModel.js';
 import { initJsonImportUploadModel } from './modules/jobs/infrastructure/persistence/JsonImportUploadModel.js';
@@ -10,6 +11,7 @@ export function initSequelizeModels(sequelize: Sequelize): void {
   initJobModel(sequelize);
   initExternalSubmissionDayModel(sequelize);
   initDiscoverRunModel(sequelize);
+  initDiscoverRunJobModel(sequelize);
   initJsonImportUploadModel(sequelize);
   initJsonImportUploadEventModel(sequelize);
 }

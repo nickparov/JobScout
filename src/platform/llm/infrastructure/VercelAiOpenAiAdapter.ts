@@ -1,4 +1,4 @@
-import { generateObject, generateText } from 'ai';
+import { generateText, Output } from 'ai';
 import { createOpenAI } from '@ai-sdk/openai';
 import type { z } from 'zod';
 import type {
@@ -38,16 +38,18 @@ export class VercelAiOpenAiAdapter implements ILlmTextGenerator, ILlmObjectGener
   async generateObject<TSchema extends z.ZodType>(
     input: LlmObjectGenerateInput<TSchema>
   ): Promise<LlmObjectGenerateResult<z.infer<TSchema>>> {
-    const result = await generateObject({
+    const result = await generateText({
       model: this.model,
       system: input.system,
       prompt: input.prompt,
-      schema: input.schema,
-      ...(input.schemaName ? { schemaName: input.schemaName } : {}),
-      ...(input.schemaDescription
-        ? { schemaDescription: input.schemaDescription }
-        : {}),
+      output: Output.object({
+        schema: input.schema,
+        ...(input.schemaName ? { name: input.schemaName } : {}),
+        ...(input.schemaDescription
+          ? { description: input.schemaDescription }
+          : {}),
+      }),
     });
-    return { object: result.object as z.infer<TSchema> };
+    return { object: result.output as z.infer<TSchema> };
   }
 }

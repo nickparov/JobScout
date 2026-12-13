@@ -1,14 +1,7 @@
-import { useCallback, useState } from 'react';
-import { ImportHistoryPanel } from './components/ImportHistoryPanel';
+import { RecentImportRuns } from './components/RecentImportRuns';
 import { ImportUploadLanes } from './components/ImportUploadLanes';
 
 export function ImportPage() {
-  const [focusUploadId, setFocusUploadId] = useState<string | null>(null);
-
-  const handleJobsImported = useCallback((uploadId: string) => {
-    setFocusUploadId(uploadId);
-  }, []);
-
   return (
     <div className="import-page">
       <header className="import-hero">
@@ -19,9 +12,9 @@ export function ImportPage() {
         </p>
       </header>
 
-      <ImportUploadLanes onJobsImported={handleJobsImported} />
+      <ImportUploadLanes />
 
-      <ImportHistoryPanel focusUploadId={focusUploadId} />
+      <RecentImportRuns />
     </div>
   );
 }

@@ -90,6 +90,37 @@ describe('DiscoverRunRegistry SQLite persistence', () => {
     expect(loaded.resultStatus).toBe('COMPLETED_TARGET_MET');
     expect(loaded.log.some((l) => l.includes('line-0'))).toBe(true);
     expect(loaded.log.some((l) => l.includes('Finished'))).toBe(true);
+    expect(loaded.events.some((e) => e.message.includes('line-0'))).toBe(true);
+    expect(loaded.events.every((e) => e.level === 'info' || e.level === 'warn' || e.level === 'error')).toBe(true);
+
+    const listed = await cold.list(10);
+    expect(listed.some((r) => r.id === run.id)).toBe(true);
+    expect(listed[0]?.id).toBe(run.id);
+
+    await sequelize.close();
+  });
+
+  it('records inserted job ids and lists them via join', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'jobscout-runs-jobs-'));
+    const sequelize = await openSequelize(join(dir, 'test.db'), {
+      initModels: initSequelizeModels,
+    });
+    const registry = new DiscoverRunRegistry(sequelize);
+    const run = await registry.start('discover');
+
+    await sequelize.query(
+      `INSERT INTO jobs (id, source, title, company, status, discovered_at, updated_at)
+       VALUES ('job-a', 'EXTERNAL', 'Engineer', 'Acme', 'PENDING', ?, ?)`,
+      { replacements: [new Date().toISOString(), new Date().toISOString()] }
+    );
+
+    await registry.recordInsertedJob(run.id, 'job-a');
+    await registry.recordInsertedJob(run.id, 'dry:skip-me');
+
+    const items = await registry.listInsertedJobs(run.id);
+    expect(items).toHaveLength(1);
+    expect(items[0]?.id).toBe('job-a');
+    expect(items[0]?.title).toBe('Engineer');
 
     await sequelize.close();
   });

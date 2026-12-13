@@ -10,6 +10,7 @@ export interface DiscoverJobsInput {
   persist?: boolean;
   adapterConcurrency?: number;
   onJob?: DiscoverOptions['onJob'];
+  onCounters?: DiscoverOptions['onCounters'];
   onProgress?: DiscoverOptions['onProgress'];
 }
 
@@ -27,6 +28,7 @@ export class DiscoverJobs {
       options.adapterConcurrency = input.adapterConcurrency;
     }
     if (input.onJob !== undefined) options.onJob = input.onJob;
+    if (input.onCounters !== undefined) options.onCounters = input.onCounters;
     if (input.onProgress !== undefined) options.onProgress = input.onProgress;
     return this.discoveryService.discover(options);
   }

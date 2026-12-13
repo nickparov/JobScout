@@ -344,4 +344,67 @@ describe('JobFilteringService', () => {
     );
     expect(outcome.decision).toBe('NEEDS_REVIEW');
   });
+
+  describe('US_REMOTE location mode', () => {
+    const usRemoteCriteria: JobSearchCriteria = {
+      ...baseCriteria,
+      locationScope: 'US_REMOTE_HYBRID',
+      workplaceTypes: ['REMOTE'],
+      includeNationwideRemote: true,
+    };
+
+    it('rejects Remote Poland and Remote UK', () => {
+      for (const location of [
+        'REMOTE POLAND',
+        'Remote - Poland',
+        'REMOTE UK',
+        'Remote, UK',
+      ]) {
+        const outcome = service.evaluate(
+          job({
+            title: 'React Developer',
+            company: 'Intl',
+            location,
+            workplaceType: 'REMOTE',
+          }),
+          usRemoteCriteria
+        );
+        expect(outcome.decision, location).toBe('REJECT');
+      }
+    });
+
+    it('accepts bare Remote and empty location as nationwide', () => {
+      for (const location of ['Remote', '', undefined]) {
+        const outcome = service.evaluate(
+          job({
+            title: 'React Developer',
+            company: 'Anywhere Co',
+            ...(location !== undefined ? { location } : {}),
+            workplaceType: 'REMOTE',
+          }),
+          usRemoteCriteria
+        );
+        expect(outcome.decision, String(location)).toBe('ACCEPT');
+      }
+    });
+
+    it('accepts clear US remote signals', () => {
+      for (const location of [
+        'Remote - United States',
+        'US Remote',
+        'Remote - New York, NY',
+      ]) {
+        const outcome = service.evaluate(
+          job({
+            title: 'React Developer',
+            company: 'US Co',
+            location,
+            workplaceType: 'REMOTE',
+          }),
+          usRemoteCriteria
+        );
+        expect(outcome.decision, location).toBe('ACCEPT');
+      }
+    });
+  });
 });

@@ -4,7 +4,10 @@ import type { JobDto } from '../../../api';
 type JobRowActionsProps = {
   job: JobDto;
   busy: boolean;
+  /** Open apply URL (if any) and mark submitted. */
   onApply: (job: JobDto) => void;
+  /** Mark submitted without opening a URL. */
+  onMark: (job: JobDto) => void;
   onUnmark: (job: JobDto) => void;
   onRemove: (job: JobDto) => void;
 };
@@ -49,6 +52,7 @@ export function JobRowActions({
   job,
   busy,
   onApply,
+  onMark,
   onUnmark,
   onRemove,
 }: JobRowActionsProps) {
@@ -174,7 +178,20 @@ export function JobRowActions({
               >
                 Unmark
               </button>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                role="menuitem"
+                className="actions-menu-item"
+                disabled={busy}
+                onClick={() => {
+                  setOpen(false);
+                  onMark(job);
+                }}
+              >
+                Mark applied
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"

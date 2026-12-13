@@ -1,30 +1,28 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 import {
   cancelDiscoverRun,
-  fetchActiveDiscoverRun,
   fetchDiscoverRun,
+  fetchDiscoverRuns,
   startDiscoverRun,
   type DiscoveryLocationMode,
   type DiscoverRunSnapshot,
-} from "../../api";
-import { DiscoverRunPanel } from "./components/DiscoverRunPanel";
-import { LocationModePicker } from "./components/LocationModePicker";
+} from '../../api';
+import { LocationModePicker } from './components/LocationModePicker';
+import { RecentDiscoverRuns } from './components/RecentDiscoverRuns';
 
-const POLL_MS = 1000;
-const DISCOVER_RUN_KEY = "jobscout.ops.discoverRunId";
-const LOCATION_MODE_KEY = "jobscout.ops.locationMode";
-const TARGET_LIMIT_KEY = "jobscout.ops.discoverTargetLimit";
+const LOCATION_MODE_KEY = 'jobscout.ops.locationMode';
+const TARGET_LIMIT_KEY = 'jobscout.ops.discoverTargetLimit';
 
 function readStoredLocationMode(): DiscoveryLocationMode {
   const stored = sessionStorage.getItem(LOCATION_MODE_KEY);
   if (
-    stored === "CHICAGO" ||
-    stored === "US_REMOTE" ||
-    stored === "US_HYBRID"
+    stored === 'CHICAGO' ||
+    stored === 'US_REMOTE' ||
+    stored === 'US_HYBRID'
   ) {
     return stored;
   }
-  return "CHICAGO";
+  return 'CHICAGO';
 }
 
 function readStoredTargetLimit(): number | undefined {
@@ -39,33 +37,28 @@ export function OpsPage() {
   const [locationMode, setLocationMode] = useState<DiscoveryLocationMode>(
     readStoredLocationMode
   );
-  const [run, setRun] = useState<DiscoverRunSnapshot | null>(null);
+  const [activeRun, setActiveRun] = useState<DiscoverRunSnapshot | null>(null);
   const [targetLimit, setTargetLimit] = useState<number | undefined>(
     readStoredTargetLimit
   );
   const [starting, setStarting] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const runId = run?.id;
+  const [historyKey, setHistoryKey] = useState(0);
 
+  // Hydrate Start/Stop from the newest live run (no dedicated /active endpoint).
   useEffect(() => {
-    void fetchActiveDiscoverRun()
-      .then((active) => {
-        if (active) setRun(active);
+    void fetchDiscoverRuns(20)
+      .then(async ({ runs }) => {
+        const live = runs.find(
+          (run) => run.status === 'running' || run.status === 'cancelling'
+        );
+        if (!live) return;
+        const snapshot = await fetchDiscoverRun(live.id);
+        setActiveRun(snapshot);
       })
-      .catch(() => {
-        const storedDiscover = sessionStorage.getItem(DISCOVER_RUN_KEY);
-        if (storedDiscover) {
-          void fetchDiscoverRun(storedDiscover)
-            .then(setRun)
-            .catch(() => sessionStorage.removeItem(DISCOVER_RUN_KEY));
-        }
-      });
+      .catch(() => undefined);
   }, []);
-
-  useEffect(() => {
-    if (runId) sessionStorage.setItem(DISCOVER_RUN_KEY, runId);
-  }, [runId]);
 
   useEffect(() => {
     sessionStorage.setItem(LOCATION_MODE_KEY, locationMode);
@@ -77,53 +70,58 @@ export function OpsPage() {
     }
   }, [targetLimit]);
 
+  // Keep Start/Stop busy state in sync with the in-process active run.
   useEffect(() => {
-    if (!runId || (run?.status !== "running" && run?.status !== "cancelling")) {
+    if (
+      !activeRun ||
+      (activeRun.status !== 'running' && activeRun.status !== 'cancelling')
+    ) {
       return;
     }
     const timer = window.setInterval(() => {
-      void fetchDiscoverRun(runId)
-        .then(setRun)
-        .catch(() => {
-          /* keep last snapshot */
-        });
-    }, POLL_MS);
+      void fetchDiscoverRun(activeRun.id)
+        .then(setActiveRun)
+        .catch(() => undefined);
+    }, 1000);
     return () => window.clearInterval(timer);
-  }, [runId, run?.status]);
+  }, [activeRun?.id, activeRun?.status]);
 
   async function handleStart() {
     setStarting(true);
     setError(null);
     try {
       const { id } = await startDiscoverRun(limit, locationMode);
-      sessionStorage.setItem(DISCOVER_RUN_KEY, id);
       setTargetLimit(limit);
       const snapshot = await fetchDiscoverRun(id);
-      setRun(snapshot);
+      setActiveRun(snapshot);
+      setHistoryKey((key) => key + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to start discover");
+      setError(err instanceof Error ? err.message : 'Failed to start discover');
     } finally {
       setStarting(false);
     }
   }
 
   async function handleStop() {
-    if (!runId || run?.status !== "running") return;
+    if (!activeRun || activeRun.status !== 'running') return;
     setStopping(true);
     setError(null);
     try {
-      const snapshot = await cancelDiscoverRun(runId);
-      setRun(snapshot);
+      const snapshot = await cancelDiscoverRun(activeRun.id);
+      setActiveRun(snapshot);
+      setHistoryKey((key) => key + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to stop discover");
+      setError(err instanceof Error ? err.message : 'Failed to stop discover');
     } finally {
       setStopping(false);
     }
   }
 
   const busy =
-    starting || run?.status === "running" || run?.status === "cancelling";
-  const canStop = run?.status === "running" && !stopping;
+    starting ||
+    activeRun?.status === 'running' ||
+    activeRun?.status === 'cancelling';
+  const canStop = activeRun?.status === 'running' && !stopping;
 
   return (
     <div className="ops-page">
@@ -169,10 +167,10 @@ export function OpsPage() {
               onClick={() => void handleStart()}
             >
               {starting
-                ? "Starting…"
+                ? 'Starting…'
                 : busy
-                  ? "Discovering…"
-                  : "Start discover"}
+                  ? 'Discovering…'
+                  : 'Start discover'}
             </button>
             <button
               type="button"
@@ -180,7 +178,9 @@ export function OpsPage() {
               disabled={!canStop}
               onClick={() => void handleStop()}
             >
-              {run?.status === "cancelling" || stopping ? "Stopping…" : "Stop"}
+              {activeRun?.status === 'cancelling' || stopping
+                ? 'Stopping…'
+                : 'Stop'}
             </button>
           </div>
         </div>
@@ -188,17 +188,7 @@ export function OpsPage() {
 
       {error ? <div className="error">{error}</div> : null}
 
-      {run ? (
-        <DiscoverRunPanel run={run} targetLimit={targetLimit} />
-      ) : (
-        <div className="ops-empty">
-          <p className="ops-empty-title">No run yet</p>
-          <p className="muted">
-            Choose a location focus and start discover to watch live progress
-            here.
-          </p>
-        </div>
-      )}
+      <RecentDiscoverRuns key={historyKey} targetLimit={targetLimit} />
     </div>
   );
 }

@@ -18,6 +18,7 @@ export interface ListJobsInput {
   sortBy?: JobListSortBy;
   sortDir?: JobListSortDir;
   statuses?: JobStatus[];
+  q?: string;
 }
 
 export interface ListJobsResult extends JobListPageResult {
@@ -37,6 +38,7 @@ export class ListJobs {
     const statuses = input.statuses?.length
       ? input.statuses
       : DEFAULT_LIST_STATUSES;
+    const q = input.q?.trim() ? input.q.trim() : undefined;
 
     const result = await this.repository.listPage({
       statuses,
@@ -44,6 +46,7 @@ export class ListJobs {
       sortDir,
       limit: pageSize,
       offset: (page - 1) * pageSize,
+      ...(q ? { q } : {}),
     });
 
     const totalPages = Math.max(1, Math.ceil(result.total / pageSize));
