@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { BrandIcon } from './components/BrandIcon';
+import { ErrorToastHost } from './components/errorToast/ErrorToastHost';
 import { ThemeToggle } from './components/ThemeToggle';
 
 const NAV = [
@@ -7,7 +8,7 @@ const NAV = [
   { to: '/write', label: 'Write' },
   { to: '/import', label: 'Import' },
   { to: '/stats', label: 'Stats' },
-  { to: '/ops', label: 'Discover' },
+  { to: '/discover', label: 'Discover' },
 ] as const;
 
 export function App() {
@@ -37,6 +38,7 @@ export function App() {
       </header>
 
       <Outlet />
+      <ErrorToastHost />
     </div>
   );
 }

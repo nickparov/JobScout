@@ -5,7 +5,6 @@ type OutsideSubmissionsAdjustProps = {
   amount: number;
   externalToday: number;
   updating: boolean;
-  error: string | null;
   onAmountChange: (amount: number) => void;
   onAdd: () => void;
   onRemove: () => void;
@@ -15,7 +14,6 @@ export function OutsideSubmissionsAdjust({
   amount,
   externalToday,
   updating,
-  error,
   onAmountChange,
   onAdd,
   onRemove,
@@ -91,8 +89,6 @@ export function OutsideSubmissionsAdjust({
           </button>
         </div>
       </div>
-
-      {error ? <div className="error">{error}</div> : null}
     </section>
   );
 }

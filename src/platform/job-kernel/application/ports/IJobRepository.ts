@@ -19,6 +19,11 @@ export interface JobListPageResult {
   total: number;
 }
 
+/** Mutable Job fields for bulk/partial updates; id and timestamps stay repo-owned. */
+export type JobUpdateFields = Partial<
+  Omit<Job, 'id' | 'discoveredAt' | 'updatedAt'>
+>;
+
 export interface IJobRepository {
   upsertDiscoveredJob(
     job: DiscoveredJob,
@@ -35,9 +40,18 @@ export interface IJobRepository {
 
   findById(id: string): Promise<Job | null>;
 
+  /** Jobs that exist for the given ids; missing ids are omitted. */
+  findByIds(ids: string[]): Promise<Job[]>;
+
   findByApplicationUrl(applicationUrl: string): Promise<Job | null>;
 
   updateStatus(id: string, status: JobStatus): Promise<void>;
+
+  /**
+   * Applies the same field patch to every matching id and returns the refreshed jobs.
+   * Missing ids are omitted from the result.
+   */
+  updateByIds(ids: string[], fields: JobUpdateFields): Promise<Job[]>;
 
   listAll(): Promise<Job[]>;
 

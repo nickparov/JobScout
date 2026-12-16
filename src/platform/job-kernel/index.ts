@@ -14,6 +14,7 @@ export type {
   JobListPageResult,
   JobListSortBy,
   JobListSortDir,
+  JobUpdateFields,
 } from './application/ports/IJobRepository.js';
 export { JobDeduplicationService } from './application/services/JobDeduplicationService.js';
 export {

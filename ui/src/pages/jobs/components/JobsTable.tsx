@@ -1,4 +1,4 @@
-import type { JobDto, SortDir } from '../../../api';
+import type { JobDto, SortDir } from '../../../infrastructure/JobRepository';
 import { formatJobUpdatedAt } from '../hooks/formatJobUpdatedAt';
 import { useRowDoubleClickSelect } from '../hooks/useRowDoubleClickSelect';
 import { JobRowActions } from './JobRowActions';

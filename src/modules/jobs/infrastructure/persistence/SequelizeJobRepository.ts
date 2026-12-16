@@ -13,6 +13,7 @@ import type {
   IJobRepository,
   JobListPageQuery,
   JobListPageResult,
+  JobUpdateFields,
 } from '../../../../platform/job-kernel/application/ports/IJobRepository.js';
 import { JobModel } from './JobModel.js';
 
@@ -59,6 +60,47 @@ function mapModel(row: JobModel): Job {
       : {}),
     ...(row.posted_at ? { postedAt: new Date(row.posted_at) } : {}),
   };
+}
+
+/** Map domain Job patch fields onto Sequelize column names. */
+function toModelPatch(fields: JobUpdateFields): Record<string, unknown> {
+  const patch: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+  if (fields.source !== undefined) patch.source = fields.source;
+  if (fields.externalId !== undefined) patch.external_id = fields.externalId;
+  if (fields.employerRequisitionId !== undefined) {
+    patch.employer_requisition_id = fields.employerRequisitionId;
+  }
+  if (fields.title !== undefined) patch.title = fields.title;
+  if (fields.company !== undefined) patch.company = fields.company;
+  if (fields.location !== undefined) patch.location = fields.location;
+  if (fields.workplaceType !== undefined) {
+    patch.workplace_type = fields.workplaceType;
+  }
+  if (fields.employmentType !== undefined) {
+    patch.employment_type = fields.employmentType;
+  }
+  if (fields.salaryMin !== undefined) patch.salary_min = fields.salaryMin;
+  if (fields.salaryMax !== undefined) patch.salary_max = fields.salaryMax;
+  if (fields.salaryCurrency !== undefined) {
+    patch.salary_currency = fields.salaryCurrency;
+  }
+  if (fields.sponsorshipStatus !== undefined) {
+    patch.sponsorship_status = fields.sponsorshipStatus;
+  }
+  if (fields.sourceUrl !== undefined) patch.source_url = fields.sourceUrl;
+  if (fields.applicationUrl !== undefined) {
+    patch.application_url = fields.applicationUrl;
+  }
+  if (fields.applicationDestination !== undefined) {
+    patch.application_destination = fields.applicationDestination;
+  }
+  if (fields.postedAt !== undefined) {
+    patch.posted_at = fields.postedAt.toISOString();
+  }
+  if (fields.status !== undefined) patch.status = fields.status;
+  return patch;
 }
 
 export class SequelizeJobRepository implements IJobRepository {
@@ -157,6 +199,14 @@ export class SequelizeJobRepository implements IJobRepository {
     return row ? mapModel(row) : null;
   }
 
+  async findByIds(ids: string[]): Promise<Job[]> {
+    if (ids.length === 0) return [];
+    const rows = await JobModel.findAll({
+      where: { id: { [Op.in]: ids } },
+    });
+    return rows.map(mapModel);
+  }
+
   async findByApplicationUrl(applicationUrl: string): Promise<Job | null> {
     const row = await JobModel.findOne({
       where: { application_url: applicationUrl },
@@ -169,6 +219,19 @@ export class SequelizeJobRepository implements IJobRepository {
       { status, updated_at: new Date().toISOString() },
       { where: { id } }
     );
+  }
+
+  async updateByIds(ids: string[], fields: JobUpdateFields): Promise<Job[]> {
+    if (ids.length === 0) return [];
+    await JobModel.update(toModelPatch(fields), {
+      where: { id: { [Op.in]: ids } },
+    });
+    const updated = await this.findByIds(ids);
+    const byId = new Map(updated.map((job) => [job.id, job]));
+    return ids.flatMap((id) => {
+      const job = byId.get(id);
+      return job ? [job] : [];
+    });
   }
 
   async listAll(): Promise<Job[]> {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { JobDto } from '../../../api';
+import type { JobDto } from '../../../infrastructure/JobRepository';
 
 type JobRowActionsProps = {
   job: JobDto;

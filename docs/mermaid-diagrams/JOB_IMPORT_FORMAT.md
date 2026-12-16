@@ -4,8 +4,8 @@ JobScout accepts two JSON upload shapes via the Import page, HTTP API, or CLI:
 
 | Format | CLI | API | Use case |
 | --- | --- | --- | --- |
-| URL list | `npm run jobs:import-urls -- --file path/to/urls.json` | `POST /api/jobs/import-urls` | Apply-link only |
-| Job objects | `npm run jobs:import-json -- --file path/to/jobs.json` | `POST /api/jobs/import-jobs` | Full job payload |
+| URL list | `npm run jobs:import-urls -- --file path/to/urls.json` | `POST /api/imports/url-file` | Apply-link only |
+| Job objects | `npm run jobs:import-json -- --file path/to/jobs.json` | `POST /api/imports/json-file` | Full job payload |
 
 Companion capture: [JobScout Extension](https://github.com/nickparov/JobScoutExtension).
 

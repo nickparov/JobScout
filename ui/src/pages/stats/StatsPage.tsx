@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import {
-  addExternalSubmissions,
-  decreaseExternalSubmissions,
-  fetchSubmittedPeriod,
+  statsRepository,
   type StatsGrain,
-  type SubmittedPeriodStats,
-} from "../../api";
+} from "../../infrastructure/StatsRepository";
 import { OutsideSubmissionsAdjust } from "./components/OutsideSubmissionsAdjust";
 import {
   formatPeriodLabel,
@@ -16,63 +14,45 @@ import { weeklyDaySummary } from "./weeklySummary";
 const GRAINS: StatsGrain[] = ["day", "week", "month"];
 
 export function StatsPage() {
+  const queryClient = useQueryClient();
   const [grain, setGrain] = useState<StatsGrain>("week");
   const [anchor, setAnchor] = useState<string | null>(null);
-  const [data, setData] = useState<SubmittedPeriodStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [amount, setAmount] = useState(1);
-  const [updating, setUpdating] = useState(false);
-  const [updateError, setUpdateError] = useState<string | null>(null);
 
-  // Load period stats; omit anchor so the server defaults to Chicago today.
-  const load = useCallback(
-    async (nextGrain: StatsGrain, nextAnchor: string | null) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const result = await fetchSubmittedPeriod({
-          grain: nextGrain,
-          ...(nextAnchor ? { anchor: nextAnchor } : {}),
-        });
-        setData(result);
-        setAnchor(result.anchor);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load stats");
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
+  const statsQuery = useQuery({
+    queryKey: ["stats", "submitted", grain, anchor],
+    queryFn: () =>
+      statsRepository.getSubmittedPeriod({
+        grain,
+        ...(anchor ? { anchor } : {}),
+      }),
+  });
 
+  const data = statsQuery.data ?? null;
+
+  // Server defaults anchor to Chicago today on first load; keep UI in sync.
   useEffect(() => {
-    void load("week", null);
-  }, [load]);
-
-  async function handleAdjust(direction: "add" | "remove") {
-    setUpdating(true);
-    setUpdateError(null);
-    try {
-      if (direction === "add") {
-        await addExternalSubmissions(amount);
-      } else {
-        await decreaseExternalSubmissions(amount);
-      }
-      setAmount(1);
-      await load(grain, anchor);
-    } catch (err) {
-      setUpdateError(
-        err instanceof Error ? err.message : "Failed to update submissions"
-      );
-    } finally {
-      setUpdating(false);
+    if (data?.anchor && anchor === null) {
+      setAnchor(data.anchor);
     }
-  }
+  }, [data?.anchor, anchor]);
+
+  const adjustMutation = useMutation({
+    mutationFn: (direction: "add" | "remove") =>
+      statsRepository.adjustExternal(
+        amount,
+        direction === "add" ? "increase" : "decrease"
+      ),
+    onSuccess: () => {
+      setAmount(1);
+      void queryClient.invalidateQueries({ queryKey: ["stats", "submitted"] });
+    },
+  });
+
+  const loading = statsQuery.isLoading || statsQuery.isFetching;
 
   function changeGrain(next: StatsGrain) {
     setGrain(next);
-    void load(next, anchor);
   }
 
   function step(direction: -1 | 1) {
@@ -84,12 +64,10 @@ export function StatsPage() {
       data.today
     );
     setAnchor(nextAnchor);
-    void load(grain, nextAnchor);
   }
 
   function goToday() {
     setAnchor(null);
-    void load(grain, null);
   }
 
   const chartMax = data ? Math.max(1, ...data.days.map((d) => d.count)) : 1;
@@ -104,7 +82,11 @@ export function StatsPage() {
           <button
             type="button"
             className="ghost"
-            onClick={() => void load(grain, anchor)}
+            onClick={() => {
+              void queryClient.invalidateQueries({
+                queryKey: ["stats", "submitted"],
+              });
+            }}
             disabled={loading}
           >
             Refresh
@@ -120,14 +102,12 @@ export function StatsPage() {
       <OutsideSubmissionsAdjust
         amount={amount}
         externalToday={externalToday}
-        updating={updating}
-        error={updateError}
+        updating={adjustMutation.isPending}
         onAmountChange={setAmount}
-        onAdd={() => void handleAdjust("add")}
-        onRemove={() => void handleAdjust("remove")}
+        onAdd={() => adjustMutation.mutate("add")}
+        onRemove={() => adjustMutation.mutate("remove")}
       />
 
-      {error ? <div className="error">{error}</div> : null}
       {loading && !data ? <p className="muted">Loading…</p> : null}
 
       {data && summary ? (

@@ -126,7 +126,7 @@ docker compose up --build
 src/
   platform/        # job-kernel, config, persistence, http, util
   modules/
-    discovery/     # ATS adapters, DiscoverJobs, /api/runs
+    discovery/     # ATS adapters, DiscoverJobs, /api/discovers
     jobs/          # board API + IJobRepository impl
     stats/         # weekly submitted stats
     ai/            # Write page LLM

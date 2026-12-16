@@ -28,7 +28,7 @@ export const autoApplySearchConfig: AutoApplySearchCriteria = {
 
   location: 'Chicago, IL',
 
-  workplaceTypes: ['REMOTE'],
+  workplaceTypes: ['REMOTE', 'HYBRID'],
 
   includeKeywordSearch: true,
   excludePreviouslyApplied: true,

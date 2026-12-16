@@ -1,5 +1,5 @@
-import { RecentImportRuns } from './components/RecentImportRuns';
-import { ImportUploadLanes } from './components/ImportUploadLanes';
+import { RecentImports } from './components/RecentImports';
+import { ImportUploadOptions } from './components/ImportUploadOptions';
 
 export function ImportPage() {
   return (
@@ -12,9 +12,9 @@ export function ImportPage() {
         </p>
       </header>
 
-      <ImportUploadLanes />
+      <ImportUploadOptions />
 
-      <RecentImportRuns />
+      <RecentImports />
     </div>
   );
 }

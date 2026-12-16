@@ -11,7 +11,7 @@ src/platform/
 
 src/modules/
   jobs/        # Board feature: ListJobs/import/batch HTTP + repo implementations
-  discovery/   # ATS adapters, filtering, DiscoverJobs, runs registry + /api/runs
+  discovery/   # ATS adapters, filtering, DiscoverJobs, runs registry + /api/discovers
   stats/       # Weekly submitted stats + external submissions
   ai/          # LLM features (cover letter / welcome today; more later)
   autoApply/   # Simplify Autopilot over MCP (CLI)
@@ -43,7 +43,7 @@ modules/jobs/infrastructure → implements IJobRepository
 
 - New ATS: implement `IJobDiscoveryAdapter` under `modules/discovery`, register in `createDiscoveryStack`.
 - New LLM feature: add use case + port under `modules/ai`, wire in `createAiStack`.
-- Writing HTTP path remains `/api/writing` for now (ai module).
+- AI HTTP path: `/api/ai` (generate text under `/generate/text`).
 
 ## Current non-goals
 

@@ -16,7 +16,7 @@ flowchart TB
 
   subgraph features [modules]
     Jobs["jobs\nboard UCs + jobsRouter\nSequelize/InMemory impl"]
-    Discovery["discovery\nadapters filter DiscoverJobs\nrunsRouter DiscoverRunRegistry"]
+    Discovery["discovery\nadapters filter DiscoverJobs\ndiscoversRouter DiscoverRunRegistry"]
     Stats["stats\nweekly + external store"]
     AI["ai\ncover letter / welcome"]
     AutoApply["autoApply\nSimplify MCP Autopilot"]
@@ -52,15 +52,17 @@ flowchart TB
 | --- | --- |
 | `Job`, `DiscoveredJob`, `JobSource`, `JobStatus`, `IJobRepository` | `platform/job-kernel` |
 | `/api/jobs` board CRUD + repo **implementations** | `modules/jobs` |
-| Discover adapters, filtering, `/api/runs` | `modules/discovery` |
+| File import + upload history (`/api/imports`) | `modules/imports` |
+| Discover adapters, filtering, `/api/discovers` | `modules/discovery` |
 | Weekly stats + external submissions | `modules/stats` |
-| LLM writing (`/api/writing`) | `modules/ai` |
+| LLM writing (`/api/ai`) | `modules/ai` |
 | Simplify Autopilot CLI + `autoApplySearch.config` | `modules/autoApply` |
 | Env, DB open/migrate, HTTP shell | `platform/*` (non-kernel) |
 
 ## Wiring factories
 
 - `modules/jobs/wiring/createJobsBoard` / `createJobRepository`
+- `modules/imports/wiring/createImportsStack`
 - `modules/discovery/wiring/createDiscoveryStack`
 - `modules/stats/wiring/createStatsStack`
 - `modules/ai/wiring/createAiStack`

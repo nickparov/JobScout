@@ -4,14 +4,14 @@ Discovery pulls jobs from multiple board adapters, filters and dedupes them, and
 
 **Modules:** `modules/discovery` orchestrates; persists via `platform/job-kernel` `IJobRepository` (implemented by `modules/jobs`).
 
-Entry points: **CLI** (`npm run discover`) and **Ops UI** → `POST /api/runs/discover`.
+Entry points: **CLI** (`npm run discover`) and **Discover UI** → `POST /api/discovers`.
 
 Scheduling (semaphore, fair-share, deepen): [discover-concurrency.md](./discover-concurrency.md).
 
 ```mermaid
 flowchart TD
   CLI["CLI: npm run discover"] --> DJ["DiscoverJobs.execute"]
-  Ops["Ops UI / POST /api/runs/discover"] --> DJ
+  DiscoverUI["Discover UI / POST /api/discovers"] --> DJ
   DJ --> JDS["JobDiscoveryService.discover"]
 
   JDS --> Adapters["Board adapters<br/>Greenhouse, Lever, Ashby, …"]
@@ -20,7 +20,7 @@ flowchart TD
   Gate --> Result["DiscoveryResult + bySource stats + run log"]
 ```
 
-Filter and location rules live in `JobFilteringService` / `jobSearch.config` (and Ops `locationMode`). One adapter failure does not stop the others; cancel uses `AbortSignal` (`CANCELLED`).
+Filter and location rules live in `JobFilteringService` / `jobSearch.config` (and Discover `locationMode`). One adapter failure does not stop the others; cancel uses `AbortSignal` (`CANCELLED`).
 
 ## See also
 

@@ -1,4 +1,4 @@
-import type { SubmittedDayCount } from '../../api';
+import type { SubmittedDayCount } from '../../infrastructure/StatsRepository';
 
 export interface WeeklyDaySummary {
   total: number;

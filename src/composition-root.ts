@@ -13,10 +13,10 @@ import type { JobDiscoveryService } from './modules/discovery/application/servic
 import type { DiscoverJobs } from './modules/discovery/application/use-cases/DiscoverJobs.js';
 import type { JobSearchCriteria } from './modules/discovery/domain/types/JobSearchCriteria.js';
 import { createDiscoveryStack } from './modules/discovery/wiring/createDiscoveryStack.js';
-import type { ImportJobsFromJsonFile } from './modules/jobs/application/use-cases/ImportJobsFromJsonFile.js';
-import type { ImportJobsFromUrlFile } from './modules/jobs/application/use-cases/ImportJobsFromUrlFile.js';
+import type { ImportJobsFromJsonFile } from './modules/imports/application/use-cases/ImportJobsFromJsonFile.js';
+import type { ImportJobsFromUrlFile } from './modules/imports/application/use-cases/ImportJobsFromUrlFile.js';
+import { createImportsStack } from './modules/imports/wiring/createImportsStack.js';
 import { createJobRepository } from './modules/jobs/wiring/createJobRepository.js';
-import { createJobsBoard } from './modules/jobs/wiring/createJobsBoard.js';
 import type { Environment } from './platform/config/environment.js';
 import { loadEnvironment } from './platform/config/environment.js';
 import type { IJobRepository } from './platform/job-kernel/application/ports/IJobRepository.js';
@@ -76,7 +76,7 @@ export async function createApp(
         model: env.OPENAI_MODEL,
       })
     : null;
-  const jobsBoard = createJobsBoard(repository, {
+  const imports = createImportsStack(repository, {
     llmObjectGenerator: llmAdapter,
   });
 
@@ -93,7 +93,7 @@ export async function createApp(
     discoveryService: discovery.discoveryService,
     discoveryAdapters: discovery.discoveryAdapters,
     autoApplySimplifyJobs: autoApply.autoApplySimplifyJobs,
-    importJobsFromUrlFile: jobsBoard.importJobsFromUrlFile,
-    importJobsFromJsonFile: jobsBoard.importJobsFromJsonFile,
+    importJobsFromUrlFile: imports.importJobsFromUrlFile,
+    importJobsFromJsonFile: imports.importJobsFromJsonFile,
   };
 }

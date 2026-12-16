@@ -2,15 +2,22 @@ import type { Express } from 'express';
 import type { Sequelize } from 'sequelize';
 import { initSequelizeModels } from './initSequelizeModels.js';
 import { createAiStack } from './modules/ai/wiring/createAiStack.js';
-import { createWritingRouter, writingErrorHandler } from './modules/ai/presentation/http/writingRouter.js';
+import { createAiRouter, aiErrorHandler } from './modules/ai/presentation/http/aiRouter.js';
 import type { GenerateCoverLetter } from './modules/ai/application/use-cases/GenerateCoverLetter.js';
 import type { GenerateWelcomeShortMessage } from './modules/ai/application/use-cases/GenerateWelcomeShortMessage.js';
 import { jobSearchConfig } from './modules/discovery/config/jobSearch.config.js';
 import type { JobSearchCriteria } from './modules/discovery/domain/types/JobSearchCriteria.js';
 import type { DiscoverJobs } from './modules/discovery/application/use-cases/DiscoverJobs.js';
 import { DiscoverRunRegistry } from './modules/discovery/infrastructure/runs/DiscoverRunRegistry.js';
-import { createRunsRouter } from './modules/discovery/presentation/http/runsRouter.js';
+import { createDiscoversRouter } from './modules/discovery/presentation/http/discoversRouter.js';
 import { createDiscoveryStack } from './modules/discovery/wiring/createDiscoveryStack.js';
+import type { ImportJobsFromJsonFile } from './modules/imports/application/use-cases/ImportJobsFromJsonFile.js';
+import type { ImportJobsFromUrlFile } from './modules/imports/application/use-cases/ImportJobsFromUrlFile.js';
+import {
+  createImportsRouter,
+  importsErrorHandler,
+} from './modules/imports/presentation/http/importsRouter.js';
+import { createImportsStack } from './modules/imports/wiring/createImportsStack.js';
 import type { AddExternalSubmissions } from './modules/stats/application/use-cases/AddExternalSubmissions.js';
 import type { DecreaseExternalSubmissions } from './modules/stats/application/use-cases/DecreaseExternalSubmissions.js';
 import type { GetSubmittedPeriodStats } from './modules/stats/application/use-cases/GetSubmittedPeriodStats.js';
@@ -19,8 +26,6 @@ import { createStatsRouter } from './modules/stats/presentation/http/statsRouter
 import { createStatsStack } from './modules/stats/wiring/createStatsStack.js';
 import type { BatchJobActions } from './modules/jobs/application/use-cases/BatchJobActions.js';
 import type { DeleteJob } from './modules/jobs/application/use-cases/DeleteJob.js';
-import type { ImportJobsFromJsonFile } from './modules/jobs/application/use-cases/ImportJobsFromJsonFile.js';
-import type { ImportJobsFromUrlFile } from './modules/jobs/application/use-cases/ImportJobsFromUrlFile.js';
 import type { ListJobs } from './modules/jobs/application/use-cases/ListJobs.js';
 import type { MarkJobApplied } from './modules/jobs/application/use-cases/MarkJobApplied.js';
 import type { UnmarkJobPending } from './modules/jobs/application/use-cases/UnmarkJobPending.js';
@@ -86,7 +91,8 @@ export async function createApiApp(
       })
     : null;
 
-  const jobsBoard = createJobsBoard(repository, {
+  const jobsBoard = createJobsBoard(repository);
+  const imports = createImportsStack(repository, {
     llmObjectGenerator: llmAdapter,
   });
   const stats = createStatsStack(repository);
@@ -110,9 +116,14 @@ export async function createApiApp(
           markJobApplied: jobsBoard.markJobApplied,
           unmarkJobPending: jobsBoard.unmarkJobPending,
           batchJobActions: jobsBoard.batchJobActions,
-          importJobsFromUrlFile: jobsBoard.importJobsFromUrlFile,
-          importJobsFromJsonFile: jobsBoard.importJobsFromJsonFile,
-          jsonImportUploadStore: jobsBoard.jsonImportUploadStore,
+        }),
+      },
+      {
+        path: '/api/imports',
+        router: createImportsRouter({
+          importJobsFromUrlFile: imports.importJobsFromUrlFile,
+          importJobsFromJsonFile: imports.importJobsFromJsonFile,
+          jsonImportUploadStore: imports.jsonImportUploadStore,
         }),
       },
       {
@@ -125,8 +136,8 @@ export async function createApiApp(
         }),
       },
       {
-        path: '/api/runs',
-        router: createRunsRouter({
+        path: '/api/discovers',
+        router: createDiscoversRouter({
           discoverRuns,
           discoverJobs: discovery.discoverJobs,
           baseCriteria: criteria,
@@ -134,15 +145,15 @@ export async function createApiApp(
         }),
       },
       {
-        path: '/api/writing',
-        router: createWritingRouter({
+        path: '/api/ai',
+        router: createAiRouter({
           generateCoverLetter: ai.generateCoverLetter,
           generateWelcomeShortMessage: ai.generateWelcomeShortMessage,
           llmConfigured: ai.llmConfigured,
         }),
       },
     ],
-    errorHandlers: [jobsErrorHandler, writingErrorHandler],
+    errorHandlers: [jobsErrorHandler, importsErrorHandler, aiErrorHandler],
   });
 
   return {
@@ -150,6 +161,8 @@ export async function createApiApp(
     sequelize,
     repository,
     ...jobsBoard,
+    importJobsFromUrlFile: imports.importJobsFromUrlFile,
+    importJobsFromJsonFile: imports.importJobsFromJsonFile,
     getSubmittedPeriodStats: stats.getSubmittedPeriodStats,
     getSubmittedWeeklyStats: stats.getSubmittedWeeklyStats,
     addExternalSubmissions: stats.addExternalSubmissions,

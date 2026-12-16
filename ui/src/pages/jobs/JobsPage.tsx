@@ -1,37 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  batchJobs,
-  deleteJob,
-  fetchJobsPage,
-  markApplied,
-  unmarkPending,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  jobRepository,
   type BatchJobAction,
   type JobDto,
   type SortDir,
-} from '../../api';
+} from '../../infrastructure/JobRepository';
 import { JobsTable } from './components/JobsTable';
 
 const POLL_MS = 2000;
 const SEARCH_DEBOUNCE_MS = 300;
 
 export function JobsPage() {
-  const [items, setItems] = useState<JobDto[]>([]);
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [total, setTotal] = useState(0);
   const [sortDir, setSortDir] = useState<SortDir>('asc');
   const [searchDraft, setSearchDraft] = useState('');
   const [q, setQ] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  const [busyBatch, setBusyBatch] = useState(false);
-
-  const busyIdRef = useRef(busyId);
-  const busyBatchRef = useRef(busyBatch);
-  busyIdRef.current = busyId;
-  busyBatchRef.current = busyBatch;
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const clearSelection = useCallback(() => {
     setSelectedIds(new Set());
@@ -50,109 +41,108 @@ export function JobsPage() {
     return () => window.clearTimeout(timer);
   }, [searchDraft]);
 
-  const load = useCallback(async (opts?: { silent?: boolean }) => {
-    const silent = opts?.silent === true;
-    if (!silent) {
-      setLoading(true);
-      setError(null);
-    }
-    try {
-      const result = await fetchJobsPage({
+  const jobsQuery = useQuery({
+    queryKey: ['jobs', { page, sortDir, q }],
+    queryFn: () =>
+      jobRepository.listPage({
         page,
         sortBy: 'status',
         sortDir,
         ...(q ? { q } : {}),
-      });
-      setItems(result.items);
-      setTotal(result.total);
-      setTotalPages(result.totalPages);
-      if (result.page !== page) setPage(result.page);
-      setSelectedIds((prev) => {
-        if (prev.size === 0) return prev;
-        const visible = new Set(result.items.map((job) => job.id));
-        const next = new Set([...prev].filter((id) => visible.has(id)));
-        return next.size === prev.size ? prev : next;
-      });
-    } catch (err) {
-      if (!silent) {
-        setError(err instanceof Error ? err.message : 'Failed to load jobs');
-      }
-    } finally {
-      if (!silent) setLoading(false);
+      }),
+    refetchInterval: () => {
+      if (document.visibilityState !== 'visible') return false;
+      if (busyId) return false;
+      return POLL_MS;
+    },
+  });
+
+  const items = jobsQuery.data?.items ?? [];
+  const total = jobsQuery.data?.total ?? 0;
+  const totalPages = jobsQuery.data?.totalPages ?? 1;
+
+  useEffect(() => {
+    const resultPage = jobsQuery.data?.page;
+    if (resultPage !== undefined && resultPage !== page) {
+      setPage(resultPage);
     }
-  }, [page, sortDir, q]);
+  }, [jobsQuery.data?.page, page]);
 
+  // Drop selections that left the current page after a refetch.
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  useEffect(() => {
-    const tick = () => {
-      if (document.visibilityState !== 'visible') return;
-      if (busyIdRef.current || busyBatchRef.current) return;
-      void load({ silent: true });
-    };
-    const timer = window.setInterval(tick, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [load]);
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const visible = new Set(items.map((job) => job.id));
+      const next = new Set([...prev].filter((id) => visible.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [items]);
 
   useEffect(() => {
     clearSelection();
   }, [page, sortDir, q, clearSelection]);
 
-  async function markJobApplied(job: JobDto) {
-    setBusyId(job.id);
-    setError(null);
-    try {
-      const updated = await markApplied(job.id);
-      setItems((prev) =>
-        prev.map((row) => (row.id === job.id ? updated : row))
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to mark applied');
-    } finally {
-      setBusyId(null);
-    }
+  function invalidateJobs() {
+    return queryClient.invalidateQueries({ queryKey: ['jobs'] });
   }
 
-  async function handleApply(job: JobDto) {
+  const applyMutation = useMutation({
+    mutationFn: (id: string) => jobRepository.markApplied(id),
+    onMutate: (id) => setBusyId(id),
+    onSuccess: () => invalidateJobs(),
+    onSettled: () => setBusyId(null),
+  });
+
+  const unmarkMutation = useMutation({
+    mutationFn: (id: string) => jobRepository.unmarkPending(id),
+    onMutate: (id) => setBusyId(id),
+    onSuccess: () => invalidateJobs(),
+    onSettled: () => setBusyId(null),
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: (id: string) => jobRepository.delete(id),
+    onMutate: (id) => setBusyId(id),
+    onSuccess: async (_data, id) => {
+      const remaining = items.filter((row) => row.id !== id);
+      if (remaining.length <= 1 && page > 1) {
+        setPage((p) => p - 1);
+      }
+      await invalidateJobs();
+    },
+    onSettled: () => setBusyId(null),
+  });
+
+  const batchMutation = useMutation({
+    mutationFn: ({
+      ids,
+      action,
+    }: {
+      ids: string[];
+      action: BatchJobAction;
+    }) => jobRepository.batch(ids, action),
+    onSuccess: async (_result, variables) => {
+      clearSelection();
+      if (variables.action === 'remove') {
+        const remaining = items.filter(
+          (row) => !variables.ids.includes(row.id)
+        );
+        if (remaining.length === 0 && page > 1) {
+          setPage((p) => p - 1);
+        }
+      }
+      await invalidateJobs();
+    },
+  });
+
+  const busyBatch = batchMutation.isPending;
+  const loading = jobsQuery.isLoading;
+
+  function handleApply(job: JobDto) {
     if (job.applicationUrl) {
       window.open(job.applicationUrl, '_blank', 'noopener,noreferrer');
     }
-    await markJobApplied(job);
-  }
-
-  async function handleUnmark(job: JobDto) {
-    setBusyId(job.id);
-    setError(null);
-    try {
-      const updated = await unmarkPending(job.id);
-      setItems((prev) =>
-        prev.map((row) => (row.id === job.id ? updated : row))
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to unmark');
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function handleRemove(job: JobDto) {
-    setBusyId(job.id);
-    setError(null);
-    try {
-      await deleteJob(job.id);
-      const remaining = items.filter((row) => row.id !== job.id);
-      if (remaining.length === 0 && page > 1) {
-        setPage((p) => p - 1);
-      } else {
-        await load();
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to remove job');
-    } finally {
-      setBusyId(null);
-    }
+    applyMutation.mutate(job.id);
   }
 
   function toggleSelect(id: string) {
@@ -173,7 +163,6 @@ export function JobsPage() {
     });
   }
 
-  // Empty → select page; any selection (including indeterminate) → clear.
   function toggleSelectAll() {
     setSelectedIds((prev) => {
       const anySelected = items.some((job) => prev.has(job.id));
@@ -182,39 +171,10 @@ export function JobsPage() {
     });
   }
 
-  async function handleBatch(action: BatchJobAction) {
+  function handleBatch(action: BatchJobAction) {
     const ids = [...selectedIds];
     if (ids.length === 0) return;
-
-    setBusyBatch(true);
-    setError(null);
-    try {
-      const result = await batchJobs(ids, action);
-      clearSelection();
-
-      if (action === 'remove') {
-        const remaining = items.filter((row) => !ids.includes(row.id));
-        if (remaining.length === 0 && page > 1) {
-          setPage((p) => p - 1);
-        } else {
-          await load();
-        }
-        return;
-      }
-
-      if ('items' in result) {
-        const byId = new Map(result.items.map((job) => [job.id, job]));
-        setItems((prev) =>
-          prev.map((row) => byId.get(row.id) ?? row)
-        );
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : `Failed to ${action} selected jobs`
-      );
-    } finally {
-      setBusyBatch(false);
-    }
+    batchMutation.mutate({ ids, action });
   }
 
   function toggleStatusSort() {
@@ -288,14 +248,14 @@ export function JobsPage() {
             <button
               type="button"
               disabled={busyBatch || !hasSelection}
-              onClick={() => void handleBatch('apply')}
+              onClick={() => handleBatch('apply')}
             >
               Mark applied
             </button>
             <button
               type="button"
               disabled={busyBatch || !hasSelection}
-              onClick={() => void handleBatch('unmark')}
+              onClick={() => handleBatch('unmark')}
             >
               Unmark
             </button>
@@ -303,7 +263,7 @@ export function JobsPage() {
               type="button"
               className="danger"
               disabled={busyBatch || !hasSelection}
-              onClick={() => void handleBatch('remove')}
+              onClick={() => handleBatch('remove')}
             >
               Remove
             </button>
@@ -318,8 +278,6 @@ export function JobsPage() {
           </div>
         </div>
 
-        {error ? <div className="error jobs-panel-error">{error}</div> : null}
-
         <JobsTable
           items={items}
           loading={loading}
@@ -331,10 +289,10 @@ export function JobsPage() {
           onToggleSelectAll={toggleSelectAll}
           onToggleSelect={toggleSelect}
           onSelect={selectJob}
-          onApply={(job) => void handleApply(job)}
-          onMark={(job) => void markJobApplied(job)}
-          onUnmark={(job) => void handleUnmark(job)}
-          onRemove={(job) => void handleRemove(job)}
+          onApply={handleApply}
+          onMark={(job) => applyMutation.mutate(job.id)}
+          onUnmark={(job) => unmarkMutation.mutate(job.id)}
+          onRemove={(job) => removeMutation.mutate(job.id)}
         />
       </div>
     </section>

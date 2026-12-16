@@ -13,8 +13,9 @@ export interface StatsRouterDeps {
   decreaseExternalSubmissions: DecreaseExternalSubmissions;
 }
 
-const countBodySchema = z.object({
-  count: z.coerce.number().int().min(1).max(500),
+const externalBodySchema = z.object({
+  value: z.coerce.number().int().min(1).max(500),
+  action: z.enum(['increase', 'decrease']),
 });
 
 const submittedQuerySchema = z.object({
@@ -77,7 +78,7 @@ export function createStatsRouter(deps: StatsRouterDeps): Router {
   );
 
   router.get(
-    '/submitted-weekly',
+    '/weekly',
     async (_req: Request, res: Response, next: NextFunction) => {
       try {
         const result = await deps.getSubmittedWeeklyStats.execute();
@@ -88,48 +89,24 @@ export function createStatsRouter(deps: StatsRouterDeps): Router {
     }
   );
 
+  // Single adjust endpoint: action selects increase vs decrease (floor 0).
   router.post(
-    '/external-submissions/increase',
+    '/external',
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const parsed = countBodySchema.safeParse(req.body ?? {});
+        const parsed = externalBodySchema.safeParse(req.body ?? {});
         if (!parsed.success) {
           res.status(400).json({
-            error: 'Invalid body: expected { count: number } (1–500)',
+            error:
+              'Invalid body: expected { value: number (1–500), action: "increase"|"decrease" }',
           });
           return;
         }
-        const result = await deps.addExternalSubmissions.execute(
-          parsed.data.count
-        );
-        res.status(200).json(result);
-      } catch (error) {
-        const code = statusCodeFromError(error);
-        if (code >= 400 && code < 500) {
-          res.status(code).json({
-            error: error instanceof Error ? error.message : String(error),
-          });
-          return;
-        }
-        next(error);
-      }
-    }
-  );
-
-  router.post(
-    '/external-submissions/decrease',
-    async (req: Request, res: Response, next: NextFunction) => {
-      try {
-        const parsed = countBodySchema.safeParse(req.body ?? {});
-        if (!parsed.success) {
-          res.status(400).json({
-            error: 'Invalid body: expected { count: number } (1–500)',
-          });
-          return;
-        }
-        const result = await deps.decreaseExternalSubmissions.execute(
-          parsed.data.count
-        );
+        const { value, action } = parsed.data;
+        const result =
+          action === 'increase'
+            ? await deps.addExternalSubmissions.execute(value)
+            : await deps.decreaseExternalSubmissions.execute(value);
         res.status(200).json(result);
       } catch (error) {
         const code = statusCodeFromError(error);

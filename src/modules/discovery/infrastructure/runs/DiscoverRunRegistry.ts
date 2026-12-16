@@ -157,11 +157,6 @@ export class DiscoverRunRegistry {
     return this.loadFromDb(id);
   }
 
-  async getActive(): Promise<DiscoverRunSnapshot | undefined> {
-    if (!this.activeId) return undefined;
-    return this.get(this.activeId);
-  }
-
   async list(limit = 50): Promise<DiscoverRunSummary[]> {
     const capped = Math.max(1, Math.min(limit, 200));
     const byId = new Map<string, DiscoverRunSummary>();

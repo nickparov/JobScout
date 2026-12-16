@@ -5,6 +5,7 @@ import type {
   IJobRepository,
   JobListPageQuery,
   JobListPageResult,
+  JobUpdateFields,
 } from '../../../../platform/job-kernel/application/ports/IJobRepository.js';
 
 function initialStatus(job: DiscoveredJob): JobStatus {
@@ -120,6 +121,15 @@ export class InMemoryJobRepository implements IJobRepository {
     return this.jobs.get(id) ?? null;
   }
 
+  async findByIds(ids: string[]): Promise<Job[]> {
+    const jobs: Job[] = [];
+    for (const id of ids) {
+      const job = this.jobs.get(id);
+      if (job) jobs.push(job);
+    }
+    return jobs;
+  }
+
   async findByApplicationUrl(applicationUrl: string): Promise<Job | null> {
     for (const job of this.jobs.values()) {
       if (job.applicationUrl === applicationUrl) return job;
@@ -131,6 +141,19 @@ export class InMemoryJobRepository implements IJobRepository {
     const existing = this.jobs.get(id);
     if (!existing) return;
     this.jobs.set(id, { ...existing, status, updatedAt: new Date() });
+  }
+
+  async updateByIds(ids: string[], fields: JobUpdateFields): Promise<Job[]> {
+    const now = new Date();
+    const items: Job[] = [];
+    for (const id of ids) {
+      const existing = this.jobs.get(id);
+      if (!existing) continue;
+      const updated: Job = { ...existing, ...fields, updatedAt: now };
+      this.jobs.set(id, updated);
+      items.push(updated);
+    }
+    return items;
   }
 
   async listAll(): Promise<Job[]> {
