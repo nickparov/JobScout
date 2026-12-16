@@ -23,7 +23,13 @@
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",
     "typescript": "^5.9.3",
-    "vite": "^6.3.5"
+    "vite": "^6.3.5",
+    "yaml": "^2.8.2"
+  },
+  "overrides": {
+    "cosmiconfig": {
+      "yaml": "1.10.3"
+    }
   },
   "allowScripts": {
     "esbuild@0.25.12": true
