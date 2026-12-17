@@ -19,6 +19,7 @@ flowchart TD
   App --> ImportsR["modules/imports importsRouter\n/api/imports"]
   ImportsR --> UrlFile["POST /url-file"]
   ImportsR --> JsonFile["POST /json-file"]
+  ImportsR --> JsonBody["POST /json"]
   ImportsR --> ListImports["GET /"]
   ImportsR --> GetImport["GET /:id"]
 
@@ -48,6 +49,7 @@ flowchart TD
 | `POST` | `/api/jobs/:id/unmark` | jobs | Back to PENDING |
 | `POST` | `/api/imports/url-file` | imports | Multipart JSON URL import |
 | `POST` | `/api/imports/json-file` | imports | Multipart JSON job-object import |
+| `POST` | `/api/imports/json` | imports | JSON body array of job objects (same pipeline as `/json-file`, max 500) |
 | `GET` | `/api/imports` | imports | List import uploads (`{ imports }`) |
 | `GET` | `/api/imports/:id` | imports | Import upload detail + events |
 | `GET` | `/api/stats/submitted` | stats | Period stats by `grain=day\|week\|month` + optional `anchor=YYYY-MM-DD` (board + outside) |
@@ -60,4 +62,4 @@ flowchart TD
 | `GET` | `/api/discovers/:id/jobs` | discovery | Jobs inserted by this discover |
 | `POST` | `/api/ai/generate/text` | ai | Cover letter or welcome message (`kind` + `jobDescription`) |
 
-Shared persistence types/port: [`platform/job-kernel`](../../src/platform/job-kernel). See [modules-dependencies.md](./modules-dependencies.md).
+Per-endpoint request/response contracts: [api-contracts.md](./api-contracts.md). Shared persistence types/port: [`platform/job-kernel`](../../src/platform/job-kernel). See [modules-dependencies.md](./modules-dependencies.md).

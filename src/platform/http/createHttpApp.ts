@@ -27,7 +27,14 @@ export function createHttpApp(options: CreateHttpAppOptions): Express {
       origin: options.corsOrigin,
     })
   );
-  app.use(express.json());
+  // Let POST /api/imports/json use a 2mb route-local parser (matches multer file cap).
+  app.use((req, res, next) => {
+    if (req.method === 'POST' && req.path === '/api/imports/json') {
+      next();
+      return;
+    }
+    express.json()(req, res, next);
+  });
 
   app.get('/health', (_req: Request, res: Response) => {
     res.json({ ok: true });

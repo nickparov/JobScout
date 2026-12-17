@@ -208,6 +208,31 @@ describe('ImportJobsFromJsonFile', () => {
     expect(jobs[0]?.source).toBe(JobSource.EXTERNAL);
   });
 
+  it('records upload history with custom content label', async () => {
+    const repo = new InMemoryJobRepository();
+    const uploads = new InMemoryJsonImportUploadStore();
+    const result = await new ImportJobsFromJsonFile(
+      repo,
+      new PostImportJobRepairService(),
+      uploads
+    ).execute({
+      content: JSON.stringify([
+        {
+          title: 'Labeled',
+          company: 'Acme',
+          applicationUrl: 'https://example.com/labeled',
+        },
+      ]),
+      label: 'json-body',
+    });
+
+    expect(result.uploadId).toBeTruthy();
+    const detail = await uploads.getUploadWithEvents(result.uploadId!);
+    expect(detail?.label).toBe('json-body');
+    expect(detail?.status).toBe('completed');
+    expect(detail?.counters.inserted).toBe(1);
+  });
+
   it('rejects when both or neither filePath and content are provided', async () => {
     const repo = new InMemoryJobRepository();
     await expect(new ImportJobsFromJsonFile(repo).execute({})).rejects.toThrow(/exactly one/);

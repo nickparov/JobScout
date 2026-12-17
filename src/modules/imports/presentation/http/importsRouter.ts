@@ -1,4 +1,9 @@
-import { Router, type Request, type Response, type NextFunction } from 'express';
+import express, {
+  Router,
+  type Request,
+  type Response,
+  type NextFunction,
+} from 'express';
 import multer, { MulterError } from 'multer';
 import { z } from 'zod';
 import type { IJsonImportUploadStore } from '../../application/ports/IJsonImportUploadStore.js';
@@ -8,6 +13,9 @@ import type { ImportJobsFromUrlFile } from '../../application/use-cases/ImportJo
 const idParamsSchema = z.object({
   id: z.string().min(1),
 });
+
+/** Cap body-array imports so a single request cannot flood upsert. */
+export const JSON_BODY_IMPORT_MAX_ENTRIES = 500;
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -21,6 +29,9 @@ const upload = multer({
     cb(null, true);
   },
 });
+
+/** Same 2MB cap as multipart json-file uploads; applied only on POST /json. */
+const jsonBodyParser = express.json({ limit: '2mb' });
 
 export interface ImportsRouterDeps {
   importJobsFromUrlFile: ImportJobsFromUrlFile;
@@ -66,6 +77,33 @@ export function createImportsRouter(deps: ImportsRouterDeps): Router {
       }
       const content = req.file.buffer.toString('utf8');
       const result = await deps.importJobsFromJsonFile.execute({ content });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof Error && isImportValidationError(err.message)) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
+      next(err);
+    }
+  });
+
+  // Plain JSON array body — same ImportJobsFromJsonFile pipeline as /json-file.
+  router.post('/json', jsonBodyParser, async (req, res, next) => {
+    try {
+      if (!Array.isArray(req.body)) {
+        res.status(400).json({ error: 'Body must be a JSON array of job objects' });
+        return;
+      }
+      if (req.body.length > JSON_BODY_IMPORT_MAX_ENTRIES) {
+        res.status(400).json({
+          error: `Body array must have at most ${JSON_BODY_IMPORT_MAX_ENTRIES} entries`,
+        });
+        return;
+      }
+      const result = await deps.importJobsFromJsonFile.execute({
+        content: JSON.stringify(req.body),
+        label: 'json-body',
+      });
       res.json(result);
     } catch (err) {
       if (err instanceof Error && isImportValidationError(err.message)) {

@@ -5,6 +5,8 @@ export interface ImportRawJsonInput {
   filePath?: string;
   /** Raw JSON text (API uploads). Exactly one of filePath / content required. */
   content?: string;
+  /** Override upload-history label when using content (default: `upload`). */
+  label?: string;
 }
 
 /** Load import JSON from exactly one of filePath or content. */
@@ -19,7 +21,11 @@ export async function resolveImportRawJson(
   }
 
   if (hasContent) {
-    return { raw: input.content as string, label: 'upload' };
+    const label =
+      typeof input.label === 'string' && input.label.trim().length > 0
+        ? input.label.trim()
+        : 'upload';
+    return { raw: input.content as string, label };
   }
 
   const filePath = input.filePath as string;

@@ -5,11 +5,13 @@ JobScout accepts two JSON upload shapes via the Import page, HTTP API, or CLI:
 | Format | CLI | API | Use case |
 | --- | --- | --- | --- |
 | URL list | `npm run jobs:import-urls -- --file path/to/urls.json` | `POST /api/imports/url-file` | Apply-link only |
-| Job objects | `npm run jobs:import-json -- --file path/to/jobs.json` | `POST /api/imports/json-file` | Full job payload |
+| Job objects | `npm run jobs:import-json -- --file path/to/jobs.json` | `POST /api/imports/json-file` (multipart) or `POST /api/imports/json` (JSON body array) | Full job payload |
 
 Companion capture: [JobScout Extension](https://github.com/nickparov/JobScoutExtension).
 
-Root rule for both: the file must be a **JSON array**. A bare object or non-array root is rejected.
+Root rule for both: the payload must be a **JSON array**. A bare object or non-array root is rejected.
+
+`POST /api/imports/json` accepts the same job-object array as the request body (`Content-Type: application/json`, max **500** entries, **2MB** body). It runs the same parse → repair → dedupe → upsert pipeline as `/json-file` and records upload history with label `json-body`.
 
 Shared URL rules:
 
