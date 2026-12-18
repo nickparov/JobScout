@@ -4,6 +4,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
+import { errorToastStore } from '../../components/errorToast/errorToastStore';
 import {
   jobRepository,
   type BatchJobAction,
@@ -143,6 +144,15 @@ export function JobsPage() {
       window.open(job.applicationUrl, '_blank', 'noopener,noreferrer');
     }
     applyMutation.mutate(job.id);
+  }
+
+  async function handleCopy(job: JobDto) {
+    if (!job.applicationUrl) return;
+    try {
+      await navigator.clipboard.writeText(job.applicationUrl);
+    } catch {
+      errorToastStore.showError('Could not copy to clipboard');
+    }
   }
 
   function toggleSelect(id: string) {
@@ -290,6 +300,7 @@ export function JobsPage() {
           onToggleSelect={toggleSelect}
           onSelect={selectJob}
           onApply={handleApply}
+          onCopy={(job) => void handleCopy(job)}
           onMark={(job) => applyMutation.mutate(job.id)}
           onUnmark={(job) => unmarkMutation.mutate(job.id)}
           onRemove={(job) => removeMutation.mutate(job.id)}

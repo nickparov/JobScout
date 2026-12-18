@@ -15,6 +15,7 @@ type JobsTableProps = {
   onToggleSelect: (id: string) => void;
   onSelect: (id: string) => void;
   onApply: (job: JobDto) => void;
+  onCopy: (job: JobDto) => void;
   onMark: (job: JobDto) => void;
   onUnmark: (job: JobDto) => void;
   onRemove: (job: JobDto) => void;
@@ -32,6 +33,7 @@ export function JobsTable({
   onToggleSelect,
   onSelect,
   onApply,
+  onCopy,
   onMark,
   onUnmark,
   onRemove,
@@ -148,6 +150,7 @@ export function JobsTable({
                       job={job}
                       busy={busy || busyBatch}
                       onApply={onApply}
+                      onCopy={onCopy}
                       onMark={onMark}
                       onUnmark={onUnmark}
                       onRemove={onRemove}

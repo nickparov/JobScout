@@ -24,7 +24,7 @@ export function ErrorToastHost() {
         severity="error"
         variant="filled"
         onClose={() => errorToastStore.dismiss()}
-        sx={{ width: '100%', maxWidth: 420 }}
+        sx={{ width: '100%', maxWidth: 420, borderRadius: '10px' }}
       >
         {message}
       </Alert>

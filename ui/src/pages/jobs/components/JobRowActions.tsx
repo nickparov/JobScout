@@ -6,6 +6,8 @@ type JobRowActionsProps = {
   busy: boolean;
   /** Open apply URL (if any) and mark submitted. */
   onApply: (job: JobDto) => void;
+  /** Copy apply URL to the clipboard. */
+  onCopy: (job: JobDto) => void;
   /** Mark submitted without opening a URL. */
   onMark: (job: JobDto) => void;
   onUnmark: (job: JobDto) => void;
@@ -52,6 +54,7 @@ export function JobRowActions({
   job,
   busy,
   onApply,
+  onCopy,
   onMark,
   onUnmark,
   onRemove,
@@ -165,6 +168,18 @@ export function JobRowActions({
                 : { visibility: 'hidden' }
             }
           >
+            <button
+              type="button"
+              role="menuitem"
+              className="actions-menu-item"
+              disabled={busy || !job.applicationUrl}
+              onClick={() => {
+                setOpen(false);
+                onCopy(job);
+              }}
+            >
+              Copy
+            </button>
             {applied ? (
               <button
                 type="button"
