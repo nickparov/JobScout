@@ -496,6 +496,37 @@ describe('AutoApplySimplifyJobs', () => {
     expect(aborted).toHaveLength(1);
     expect(aborted[0]?.externalId).toBe('bad');
   });
+
+  it('skips Junior/Intern and React Native candidates in search fallback while accepting Node.js', async () => {
+    const adapter = new FakeAdapter();
+    adapter.pages = [{ items: [] }];
+    adapter.searchPagesByQuery.set('Frontend Engineer', [
+      {
+        items: [
+          candidate({ postingId: 'jr-1', title: 'Junior Full Stack Engineer' }),
+          candidate({ postingId: 'rn-1', title: 'Senior React Native Engineer' }),
+          candidate({ postingId: 'node-1', title: 'Senior Node.js Engineer' }),
+        ],
+        nextOffset: null,
+      },
+    ]);
+
+    const repo = new InMemoryJobRepository();
+    const useCase = new AutoApplySimplifyJobs(adapter, repo);
+    const result = await useCase.execute({
+      ...baseOpts,
+      jobsNum: 1,
+      criteria: {
+        ...baseOpts.criteria,
+        keywords: ['Frontend Engineer'],
+      },
+    });
+
+    expect(result.submitted).toBe(1);
+    expect(result.skipped).toBe(2);
+    const submitted = await repo.findByStatus(JobStatus.SUBMITTED);
+    expect(submitted.map((j) => j.externalId)).toEqual(['node-1']);
+  });
 });
 
 describe('exitCodeForStoppedReason', () => {

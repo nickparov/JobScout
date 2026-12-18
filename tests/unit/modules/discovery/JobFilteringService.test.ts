@@ -31,16 +31,22 @@ describe('JobFilteringService', () => {
   const service = new JobFilteringService();
 
   describe('title role gates', () => {
-    it('accepts Frontend / Full-Stack / React / JS-TS engineer-developer titles', () => {
+    it('accepts Frontend / Full-Stack / React / Node / Next / UI / Web / Product / JS-TS engineer-developer titles', () => {
       for (const title of [
         'Senior Frontend Engineer',
-        'Junior Full Stack Engineer',
+        'Mid-Level Full Stack Engineer',
         'Lead React Developer',
         'TypeScript Engineer',
         'JavaScript Developer',
         'Front End Engineer',
         'Full-Stack Engineer',
         'React Engineer',
+        'Node.js Engineer',
+        'Senior Node Developer',
+        'Next.js Engineer',
+        'Senior UI Engineer',
+        'Web Developer',
+        'Senior Product Engineer',
         'TS Engineer',
         'JS Developer',
       ]) {
@@ -59,10 +65,17 @@ describe('JobFilteringService', () => {
       }
     });
 
-    it('accepts exact Software Engineer / Forward Deployed Engineer titles', () => {
+    it('accepts exact Mid/Senior/Lead Software Engineer and Forward Deployed Engineer titles', () => {
       for (const title of [
         'Software Engineer',
         'Senior Software Engineer',
+        'Lead Software Engineer',
+        'Software Developer',
+        'Senior Software Developer',
+        'Software Engineer II',
+        'Software Engineer III',
+        'Software Engineer 2',
+        'Software Engineer 3',
         'Forward Deployed Engineer',
         'Forward Deployed Software Engineer',
         'Forward-Deployed Engineer',
@@ -82,7 +95,7 @@ describe('JobFilteringService', () => {
       }
     });
 
-    it('rejects Staff / Principal / Manager / Architect and non-allowlisted SE variants', () => {
+    it('rejects Staff+, Junior/Intern/I, non-web tracks, and non-allowlisted SE variants', () => {
       const cases: Array<{ title: string; reason: string }> = [
         { title: 'Staff Software Engineer', reason: 'title_level_excluded' },
         { title: 'Principal Frontend Engineer', reason: 'title_level_excluded' },
@@ -93,8 +106,18 @@ describe('JobFilteringService', () => {
         { title: 'VP of Engineering', reason: 'title_level_excluded' },
         { title: 'Head of Engineering', reason: 'title_level_excluded' },
         { title: 'Software Architect', reason: 'title_level_excluded' },
+        { title: 'Junior Full Stack Engineer', reason: 'title_level_excluded' },
+        { title: 'Software Engineer Intern', reason: 'title_level_excluded' },
+        { title: 'Entry Level Frontend Developer', reason: 'title_level_excluded' },
+        { title: 'New Grad Software Engineer', reason: 'title_level_excluded' },
+        { title: 'Software Engineer I', reason: 'title_level_excluded' },
+        { title: 'React Native Engineer', reason: 'title_level_excluded' },
+        { title: 'Senior Mobile Engineer', reason: 'title_level_excluded' },
+        { title: 'TypeScript SDET', reason: 'title_level_excluded' },
+        { title: 'Frontend QA Engineer', reason: 'title_level_excluded' },
+        { title: 'DevOps Engineer', reason: 'title_level_excluded' },
+        { title: 'Sales Engineer', reason: 'title_level_excluded' },
         { title: 'Backend Software Engineer', reason: 'title_not_relevant' },
-        { title: 'DevOps Engineer', reason: 'title_not_relevant' },
         { title: 'Backend Engineer', reason: 'title_not_relevant' },
       ];
 
@@ -406,5 +429,25 @@ describe('JobFilteringService', () => {
         expect(outcome.decision, location).toBe('ACCEPT');
       }
     });
+  });
+
+  it('accepts Wheeling and north/northwest Chicago suburbs for CHICAGO_METRO', () => {
+    const chicagoCriteria: JobSearchCriteria = {
+      ...baseCriteria,
+      locationScope: 'CHICAGO_METRO',
+      workplaceTypes: ['REMOTE', 'HYBRID', 'ONSITE'],
+    };
+    for (const location of ['Wheeling', 'Northbrook', 'Deerfield', 'Rosemont']) {
+      const outcome = service.evaluate(
+        job({
+          title: 'Senior Full Stack Engineer',
+          company: 'Suburb Co',
+          location,
+          workplaceType: 'HYBRID',
+        }),
+        chicagoCriteria
+      );
+      expect(outcome.decision, location).toBe('ACCEPT');
+    }
   });
 });

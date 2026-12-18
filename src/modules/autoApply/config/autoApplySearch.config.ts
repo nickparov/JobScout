@@ -12,18 +12,18 @@ const env = loadEnvironment();
  */
 export const autoApplySearchConfig: AutoApplySearchCriteria = {
   keywords: [
-    'Frontend Engineer',
-    'Frontend Software Engineer',
-    'Senior Frontend Engineer',
+    'Senior Full Stack Engineer',
+    'Senior Full Stack Software Engineer',
     'Full Stack Engineer',
     'Full Stack Software Engineer',
-    'React Developer',
-    'React Engineer',
-    'JavaScript Engineer',
-    'TypeScript Engineer',
-    'Lead Frontend Engineer',
-    'Software Engineer',
     'Senior Software Engineer',
+    'Software Engineer',
+    'Senior Frontend Engineer',
+    'Frontend Engineer',
+    'Node.js Engineer',
+    'TypeScript Engineer',
+    'React Engineer',
+    'Lead Full Stack Engineer',
   ],
 
   location: 'Chicago, IL',

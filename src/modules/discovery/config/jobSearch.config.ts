@@ -8,15 +8,17 @@ export const jobSearchConfig: JobSearchCriteria = {
   // Search / docs hints — deterministic title gate is Frontend|Fullstack|React|JS/TS
   // engineer/developer (see JobFilteringService.titleMatchesTargetRole).
   keywords: [
-    'Frontend Engineer',
-    'Frontend Software Engineer',
-    'Senior Frontend Engineer',
+    'Senior Full Stack Engineer',
+    'Senior Full Stack Software Engineer',
     'Full Stack Engineer',
     'Full Stack Software Engineer',
-    'React Developer',
-    'React Engineer',
-    'JavaScript Engineer',
+    'Senior Software Engineer',
+    'Senior Frontend Engineer',
+    'Frontend Software Engineer',
+    'Node.js Engineer',
     'TypeScript Engineer',
+    'React Engineer',
+    'Lead Full Stack Engineer',
     'Lead Frontend Engineer',
   ],
 

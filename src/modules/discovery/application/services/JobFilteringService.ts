@@ -29,6 +29,23 @@ const CHICAGO_MARKERS = [
   'naperville',
   'schaumburg',
   'oak park',
+  'wheeling',
+  'northbrook',
+  'deerfield',
+  'buffalo grove',
+  'arlington heights',
+  'skokie',
+  'des plaines',
+  'rosemont',
+  'oak brook',
+  'downers grove',
+  'lisle',
+  'lincolnshire',
+  'vernon hills',
+  'rolling meadows',
+  'hoffman estates',
+  'itasca',
+  'lombard',
 ];
 
 /** Clear non-US / exclusive foreign regions for REMOTE roles. */

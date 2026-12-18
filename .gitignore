@@ -16,3 +16,4 @@ docs/exports/*
 !docs/exports/.gitkeep
 docs/external/*
 !docs/external/.gitkeep
+docs/resume/
